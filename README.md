@@ -60,6 +60,28 @@ Set `ENCODER_BACKEND=insightface` in `.env` (default). On the first face enrollm
 5. Both check-in photos stay in memory only and are discarded immediately after verification.
 6. If upgrading an existing Supabase database, run `sql/migrations/004_sessions_and_liveness.sql` in the SQL Editor.
 
+## Evaluation
+
+- FAR (false accept rate) measures how often another person is wrongly matched as a student.
+- FRR (false reject rate) measures how often the right student is wrongly rejected.
+- EER (equal error rate) is the threshold where FAR and FRR meet. Raising the threshold lowers FAR and raises FRR.
+
+To evaluate on your own labeled images:
+
+1. Place folders under `data/eval/<dataset>/<person_id>/<image>.jpg` (at least 2 images per person; `data/eval/` is gitignored).
+2. Open the `Evaluation` page in the teacher dashboard to compare encoders (`insightface` 512-d and optional `dlib` 128-d) with a live threshold slider, or run:
+   ```bash
+   python scripts/eval_report.py --dataset <name> --encoder insightface
+   ```
+3. Copy the suggested `HIGH_THRESHOLD` and `LOW_THRESHOLD` values into `.env`.
+
+Note: metrics depend heavily on the dataset. Small, clean datasets give optimistic numbers compared to crowded classroom lighting.
+
+| Encoder | Dim | EER | ID accuracy (0.50) | Notes |
+|---|---|---|---|---|
+| `insightface` | 512 | placeholder | placeholder | Run `scripts/eval_report.py` on your dataset |
+| `dlib` | 128 | placeholder | placeholder | Optional comparison via `requirements-extra.txt` |
+
 ## Folder structure
 
 ```text

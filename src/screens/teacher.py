@@ -1,7 +1,9 @@
 import html
-
+import json
 from datetime import datetime
 
+import altair as alt
+import pandas as pd
 import streamlit as st
 
 from src.components.chip import chip
@@ -20,6 +22,7 @@ from src.services.attendance_service import (
 from src.services.auth_service import login_teacher, register_teacher
 from src.services.enrollment_service import count_subject_faces
 from src.services.errors import ServiceError
+from src.services.evaluation_service import available_encoders, list_datasets, run_evaluation
 from src.services.records_service import date_detail, list_subject_dates, to_csv
 from src.services.review_service import list_pending, pending_count, resolve
 from src.services.session_service import (
@@ -29,6 +32,7 @@ from src.services.session_service import (
     open_session,
 )
 from src.services.subject_service import list_subject_records, list_teacher_subjects
+from src.utils import config
 from src.utils.annotate import draw_boxes
 from src.utils.images import make_thumbnail_bytes, to_rgb_array
 from src.utils.session import login, logout
@@ -533,6 +537,165 @@ def _records_page(teacher_id: int) -> None:
                 )
 
 
+def _evaluation_page() -> None:
+    page_header(
+        "08 / EVALUATION",
+        "Evaluation",
+        "Measure FAR, FRR, and threshold tradeoffs on a labeled photo folder.",
+    )
+    st.caption(
+        "FAR (false accept rate) is how often another person is wrongly matched. "
+        "FRR (false reject rate) is how often the right person is wrongly rejected. "
+        "EER is where both rates match."
+    )
+
+    datasets = list_datasets()
+    encoders = available_encoders()
+    if not datasets:
+        st.info("Put a labeled photo folder in data/eval/ to start.")
+        return
+    if not encoders:
+        st.error("No face encoder backends are installed.")
+        return
+
+    c1, c2, c3 = st.columns([3, 2, 2], vertical_alignment="bottom")
+    with c1:
+        ds_name = st.selectbox("Dataset", options=datasets, key="eval_ds_sel")
+    with c2:
+        enc_name = st.selectbox("Encoder", options=encoders, key="eval_enc_sel")
+    with c3:
+        if st.button("Run evaluation", type="primary", use_container_width=True, key="eval_run_btn"):
+            try:
+                with st.spinner("Running evaluation..."):
+                    st.session_state["eval_result"] = run_evaluation(ds_name, enc_name)
+                st.toast("Evaluation complete")
+                st.rerun()
+            except ServiceError as exc:
+                st.error(str(exc))
+
+    result = st.session_state.get("eval_result")
+    if not result:
+        return
+
+    st.divider()
+    default_id = result["identification_default"]
+    stat_strip(
+        [
+            ("People", result["people_count"]),
+            ("Images used", result["stats"]["images_used"]),
+            ("EER", f"{result['eer']:.2%}"),
+            ("ID accuracy", f"{default_id['accuracy']:.2%}"),
+        ]
+    )
+
+    threshold = st.slider(
+        "Similarity threshold",
+        min_value=0.20,
+        max_value=0.80,
+        value=float(config.HIGH_THRESHOLD),
+        step=0.01,
+        key="eval_thresh_slider",
+    )
+    curve = result["curve"]
+    thresholds = curve["thresholds"]
+    idx = min(range(len(thresholds)), key=lambda i: abs(thresholds[i] - threshold))
+    t_key = f"{thresholds[idx]:.2f}"
+    id_at_t = result["identification_by_threshold"].get(t_key, default_id)
+
+    stat_strip(
+        [
+            ("FAR", f"{curve['far'][idx]:.2%}"),
+            ("FRR", f"{curve['frr'][idx]:.2%}"),
+            ("Accuracy", f"{id_at_t['accuracy']:.2%}"),
+            ("Unknown rate", f"{id_at_t['unknown_rate']:.2%}"),
+        ]
+    )
+
+    curve_df = pd.DataFrame(
+        {
+            "Threshold": thresholds + thresholds,
+            "Rate": curve["far"] + curve["frr"],
+            "Metric": ["FAR"] * len(thresholds) + ["FRR"] * len(thresholds),
+        }
+    )
+    line = (
+        alt.Chart(curve_df)
+        .mark_line()
+        .encode(
+            x="Threshold:Q",
+            y=alt.Y("Rate:Q", title="Rate"),
+            color=alt.Color(
+                "Metric:N",
+                scale=alt.Scale(domain=["FAR", "FRR"], range=[TOKENS["danger"], TOKENS["success"]]),
+            ),
+        )
+    )
+    rule = alt.Chart(pd.DataFrame({"Threshold": [thresholds[idx]]})).mark_rule(
+        color=TOKENS["accent"], strokeDash=[4, 4]
+    ).encode(x="Threshold:Q")
+    st.altair_chart((line + rule).properties(height=280), use_container_width=True)
+
+    labels = id_at_t.get("labels") or []
+    matrix = id_at_t.get("matrix") or []
+    if labels and matrix:
+        eyebrow("CONFUSION MATRIX")
+        if len(labels) > 30:
+            st.caption("Showing the first 30 people in the heatmap.")
+            labels_show = labels[:30]
+            col_names = labels_show + ["unknown"]
+            mat_rows = [row[:30] + [row[-1]] for row in matrix[:30]]
+        else:
+            labels_show = labels
+            col_names = labels_show + ["unknown"]
+            mat_rows = matrix
+
+        heat_rows = []
+        for r_idx, true_lbl in enumerate(labels_show):
+            for c_idx, pred_lbl in enumerate(col_names):
+                heat_rows.append(
+                    {"Actual": true_lbl, "Predicted": pred_lbl, "Count": mat_rows[r_idx][c_idx]}
+                )
+        heat_df = pd.DataFrame(heat_rows)
+        heatmap = (
+            alt.Chart(heat_df)
+            .mark_rect()
+            .encode(
+                x=alt.X("Predicted:N", sort=col_names),
+                y=alt.Y("Actual:N", sort=labels_show),
+                color=alt.Color("Count:Q", scale=alt.Scale(scheme="blues")),
+                tooltip=["Actual", "Predicted", "Count"],
+            )
+            .properties(height=min(420, max(180, len(labels_show) * 24)))
+        )
+        st.altair_chart(heatmap, use_container_width=True)
+
+    recs = result.get("recommendations") or {}
+    if recs:
+        high = recs.get("high", {})
+        low = recs.get("low", {})
+        with st.container(border=True):
+            eyebrow("RECOMMENDED THRESHOLDS")
+            st.write(
+                f"High (`FAR <= 0.1%`): **{high.get('threshold', 0):.2f}** "
+                f"(FRR {high.get('frr', 0):.2%}) · "
+                f"Low (`FAR <= 1.0%`): **{low.get('threshold', 0):.2f}** "
+                f"(FRR {low.get('frr', 0):.2%})"
+            )
+            st.caption("Copy chosen values into HIGH_THRESHOLD and LOW_THRESHOLD in .env.")
+
+    st.caption(
+        "Note: numbers reflect this dataset only. Small or well-lit datasets look stronger "
+        "than busy classroom photos."
+    )
+    st.download_button(
+        "Download results (JSON)",
+        data=json.dumps(result, indent=2),
+        file_name=f"eval_{result['dataset']}_{result['encoder']}.json",
+        mime="application/json",
+        key="eval_json_btn",
+    )
+
+
 def teacher_screen() -> None:
     """Render teacher auth when logged out, or the teacher dashboard when signed in."""
     user = st.session_state.get("user")
@@ -543,7 +706,7 @@ def teacher_screen() -> None:
     tid = user["teacher_id"]
     pending = pending_count(tid)
     page = sidebar_nav(
-        ["Subjects", "Take attendance", "Live session", "Review", "Records"],
+        ["Subjects", "Take attendance", "Live session", "Review", "Records", "Evaluation"],
         "teacher_page",
         user["name"],
         badge_counts={"Review": pending},
@@ -556,5 +719,7 @@ def teacher_screen() -> None:
         _live_session_page(tid)
     elif page == "Review":
         _review_page(tid)
-    else:
+    elif page == "Records":
         _records_page(tid)
+    else:
+        _evaluation_page()

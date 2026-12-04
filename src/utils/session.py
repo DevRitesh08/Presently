@@ -39,5 +39,6 @@ def logout() -> None:
         "checkin_state",
         "checkin_step",
         "checkin_result",
+        "eval_result",
     ):
         st.session_state.pop(key, None)
