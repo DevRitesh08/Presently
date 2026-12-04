@@ -30,5 +30,9 @@ def logout() -> None:
         "teacher_page",
         "student_page",
         "confirm_leave_subject_id",
+        "enroll_vecs",
+        "enroll_thumbs",
+        "enroll_cam_step",
+        "reenroll_mode",
     ):
         st.session_state.pop(key, None)

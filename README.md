@@ -27,6 +27,15 @@ copy .env.example .env
 streamlit run app.py
 ```
 
+Set `ENCODER_BACKEND=insightface` in `.env` (default). On the first face enrollment, InsightFace downloads the `buffalo_l` model weights (about 300 MB) to your local user cache outside this repo. Note that InsightFace pretrained models are for non-commercial research use only.
+
+## Face enrollment and privacy
+
+- Before a student can open the camera, they must give explicit consent (`consent_at` timestamp).
+- Enrollment takes 3 to 5 camera photos, checks detection confidence, face size, sharpness, and cross-photo consistency, then averages them into one 512-d unit vector stored in `students.face_embedding`.
+- Raw camera photos are never written to disk or saved in the database.
+- Students can re-enroll or delete their face template and consent record at any time from `Face profile`.
+
 ## Folder structure
 
 ```text

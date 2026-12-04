@@ -2,15 +2,24 @@ import streamlit as st
 
 from src.components.chip import chip
 from src.components.dialog_auto_enroll import auto_enroll_dialog
+from src.components.dialog_delete_face import delete_face_dialog
 from src.components.dialog_enroll import enroll_dialog
 from src.components.sidebar_nav import sidebar_nav
 from src.components.stat_strip import stat_strip
 from src.components.subject_row import subject_row
 from src.services.auth_service import login_student, register_student
+from src.services.consent_service import grant_consent
+from src.services.enrollment_service import (
+    check_enrollment_photo,
+    enroll_face,
+    get_enrollment_status,
+)
 from src.services.errors import ServiceError
+from src.services.face_quality import MAX_PHOTOS, MIN_PHOTOS
 from src.services.subject_service import leave_subject, list_student_subjects
+from src.utils.images import make_thumbnail_bytes, to_rgb_array
 from src.utils.session import login, logout
-from src.utils.styles import hide_sidebar, page_header
+from src.utils.styles import eyebrow, hide_sidebar, page_header
 
 
 def _render_auth() -> None:
@@ -120,6 +129,129 @@ def _classes_page(student_id: int) -> None:
         )
 
 
+def _clear_enroll_capture() -> None:
+    for key in ("enroll_vecs", "enroll_thumbs", "enroll_cam_step", "reenroll_mode"):
+        st.session_state.pop(key, None)
+
+
+def _consent_step(student_id: int) -> None:
+    with st.container(border=True):
+        st.subheader("Before you enroll your face")
+        st.write(
+            "Presently uses a numerical face template to mark your classroom attendance "
+            "when your teacher runs attendance."
+        )
+        st.markdown(
+            "- **Stored:** one 512-number face template and the time you gave consent.\n"
+            "- **Never stored:** your camera photos are discarded right after processing.\n"
+            "- **Your control:** you can delete your face data at any time from this page."
+        )
+        agreed = st.checkbox(
+            "I agree to store my face template for attendance",
+            key="consent_checkbox",
+        )
+        if st.button(
+            "Give consent",
+            type="primary",
+            disabled=not agreed,
+            key="give_consent_btn",
+        ):
+            updated = grant_consent(student_id)
+            st.session_state["user"] = updated
+            st.toast("Consent recorded")
+            st.rerun()
+
+
+def _capture_step(student_id: int, is_reenroll: bool) -> None:
+    vecs = st.session_state.setdefault("enroll_vecs", [])
+    thumbs = st.session_state.setdefault("enroll_thumbs", [])
+    step = st.session_state.setdefault("enroll_cam_step", 0)
+
+    current_num = min(len(vecs) + 1, MAX_PHOTOS)
+    eyebrow(f"PHOTO {current_num} / {MAX_PHOTOS} (NEED AT LEAST {MIN_PHOTOS})")
+
+    if len(vecs) < MAX_PHOTOS:
+        photo = st.camera_input(
+            "Look directly at the camera in even light",
+            key=f"enroll_camera_{step}",
+        )
+        if photo is not None:
+            try:
+                rgb = to_rgb_array(photo)
+                vec = check_enrollment_photo(student_id, rgb)
+                vecs.append(vec)
+                thumbs.append(make_thumbnail_bytes(rgb))
+                st.session_state["enroll_cam_step"] = step + 1
+                st.toast(f"Photo {len(vecs)} accepted")
+                st.rerun()
+            except ServiceError as exc:
+                st.error(str(exc))
+
+    if thumbs:
+        cols = st.columns(len(thumbs))
+        for idx, (col, thumb) in enumerate(zip(cols, thumbs), start=1):
+            with col:
+                st.image(thumb, caption=f"#{idx}", width=96)
+
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        if st.button(
+            "Save profile",
+            type="primary",
+            disabled=len(vecs) < MIN_PHOTOS,
+            use_container_width=True,
+            key="enroll_save_btn",
+        ):
+            try:
+                enroll_face(student_id, vecs)
+                _clear_enroll_capture()
+                st.toast("Face profile saved")
+                st.rerun()
+            except ServiceError as exc:
+                st.error(str(exc))
+    with c2:
+        if st.button("Start over", use_container_width=True, key="enroll_reset_btn"):
+            st.session_state["enroll_vecs"] = []
+            st.session_state["enroll_thumbs"] = []
+            st.session_state["enroll_cam_step"] = step + 1
+            st.rerun()
+    with c3:
+        if is_reenroll and st.button("Cancel", use_container_width=True, key="enroll_cancel_btn"):
+            _clear_enroll_capture()
+            st.rerun()
+
+
+def _face_profile_page(student_id: int) -> None:
+    page_header("03 / FACE PROFILE", "Face profile", "Enroll 3 to 5 photos for attendance.")
+    status = get_enrollment_status(student_id)
+
+    if status["enrolled"]:
+        st.markdown(chip("Enrolled", tone="success"), unsafe_allow_html=True)
+    else:
+        st.markdown(chip("Not enrolled", tone="neutral"), unsafe_allow_html=True)
+
+    st.divider()
+
+    if not status["consent_at"]:
+        _consent_step(student_id)
+        return
+
+    is_reenroll = bool(st.session_state.get("reenroll_mode"))
+    if not status["enrolled"] or is_reenroll:
+        _capture_step(student_id, is_reenroll)
+        return
+
+    st.write("Your face profile is active and ready for classroom attendance.")
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("Re-enroll", use_container_width=True, key="start_reenroll_btn"):
+            st.session_state["reenroll_mode"] = True
+            st.rerun()
+    with c2:
+        if st.button("Delete my face data", use_container_width=True, key="open_delete_face_btn"):
+            delete_face_dialog(student_id)
+
+
 def student_screen() -> None:
     """Render student auth when logged out, or the student dashboard when signed in."""
     user = st.session_state.get("user")
@@ -127,10 +259,13 @@ def student_screen() -> None:
         _render_auth()
         return
 
-    sidebar_nav(["My classes"], "student_page", user["name"])
+    page = sidebar_nav(["My classes", "Face profile"], "student_page", user["name"])
 
     pending_code = st.session_state.get("pending_join_code")
     if pending_code:
         auto_enroll_dialog(user["student_id"], pending_code)
 
-    _classes_page(user["student_id"])
+    if page == "Face profile":
+        _face_profile_page(user["student_id"])
+    else:
+        _classes_page(user["student_id"])

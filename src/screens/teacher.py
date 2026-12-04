@@ -6,6 +6,7 @@ from src.components.sidebar_nav import sidebar_nav
 from src.components.stat_strip import stat_strip
 from src.components.subject_row import subject_row
 from src.services.auth_service import login_teacher, register_teacher
+from src.services.enrollment_service import count_subject_faces
 from src.services.errors import ServiceError
 from src.services.subject_service import list_subject_records, list_teacher_subjects
 from src.utils.session import login, logout
@@ -66,12 +67,15 @@ def _render_auth() -> None:
 def _subjects_page(teacher_id: int) -> None:
     page_header("01 / SUBJECTS", "Subjects", "Manage your classes and share join codes.")
     subjects = list_teacher_subjects(teacher_id)
+    face_counts = {s["subject_id"]: count_subject_faces(s["subject_id"]) for s in subjects}
     total_students = sum(s["student_count"] for s in subjects)
     total_classes = sum(s["class_count"] for s in subjects)
+    total_faces = sum(fc[0] for fc in face_counts.values())
     stat_strip(
         [
             ("Subjects", len(subjects)),
             ("Students", total_students),
+            ("Faces enrolled", total_faces),
             ("Classes held", total_classes),
         ]
     )
@@ -86,6 +90,7 @@ def _subjects_page(teacher_id: int) -> None:
 
     for subj in subjects:
         sid = subj["subject_id"]
+        enrolled_faces, total_in_class = face_counts[sid]
 
         def _share_action(s=subj, subject_id=sid) -> None:
             if st.button("Share", key=f"share_subj_{subject_id}", use_container_width=True):
@@ -97,6 +102,7 @@ def _subjects_page(teacher_id: int) -> None:
             stats=[
                 f"JOIN {subj['join_code']}",
                 f"STUDENTS {subj['student_count']} · CLASSES {subj['class_count']}",
+                f"FACES {enrolled_faces} / {total_in_class}",
             ],
             render_actions=_share_action,
             key=f"teacher_subj_row_{sid}",
