@@ -1,0 +1,26 @@
+import streamlit as st
+
+_SESSION_DEFAULTS = {
+    "role": None,
+    "user": None,
+    "pending_join_code": None,
+}
+
+
+def init_session() -> None:
+    """Ensure required Presently session keys exist with safe defaults."""
+    for key, default in _SESSION_DEFAULTS.items():
+        if key not in st.session_state:
+            st.session_state[key] = default
+
+
+def login(role: str, user: dict | None = None) -> None:
+    """Store the active role and optional user dict in session state."""
+    st.session_state["role"] = role
+    st.session_state["user"] = user
+
+
+def logout() -> None:
+    """Clear the active role and user from session state."""
+    st.session_state["role"] = None
+    st.session_state["user"] = None
