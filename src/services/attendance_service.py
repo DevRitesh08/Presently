@@ -112,9 +112,14 @@ def save_attendance(
     if len(seen_ids) != len(set(seen_ids)) or set(seen_ids) != enrolled_ids:
         raise ServiceError("Attendance must include every enrolled student once")
 
+    existing_by_student = {
+        r["student_id"]: r for r in db.get_attendance_for_date(subject_id, attendance_date)
+    }
+
     payload = []
     counts = {"present": 0, "pending_review": 0, "absent": 0}
     for row in rows:
+        sid = row["student_id"]
         status = row["status"]
         if status not in _VALID_STATUSES:
             raise ServiceError(f"Invalid status: {status}")
@@ -122,15 +127,34 @@ def save_attendance(
         method = row.get("method", "face")
         if original is not None and status != original and method != "manual":
             raise ServiceError("Overridden rows must have method='manual'")
-        counts[status] += 1
+
+        prev = existing_by_student.get(sid)
+        if (
+            prev is not None
+            and prev.get("status") == "present"
+            and prev.get("method") == "self"
+            and method != "manual"
+        ):
+            final_status = "present"
+            final_conf = prev.get("confidence")
+            final_method = "self"
+            final_liveness = prev.get("liveness_passed")
+        else:
+            final_status = status
+            final_conf = row.get("confidence")
+            final_method = method
+            final_liveness = row.get("liveness_passed")
+
+        counts[final_status] += 1
         payload.append(
             {
                 "subject_id": subject_id,
-                "student_id": row["student_id"],
+                "student_id": sid,
                 "attendance_date": attendance_date,
-                "status": status,
-                "confidence": row.get("confidence"),
-                "method": method,
+                "status": final_status,
+                "confidence": final_conf,
+                "method": final_method,
+                "liveness_passed": final_liveness,
             }
         )
 

@@ -206,6 +206,7 @@ def upsert_attendance(rows: list[dict]) -> None:
             "status": item["status"],
             "confidence": item.get("confidence"),
             "method": item.get("method", "face"),
+            "liveness_passed": item.get("liveness_passed"),
             "marked_at": now_iso,
         }
         for item in rows
@@ -438,3 +439,93 @@ def count_pending_reviews(teacher_id: int) -> int:
         .execute()
     )
     return res.count or 0
+
+
+def create_session(
+    subject_id: int, attendance_date: date | str, closes_at: datetime, qr_secret: str
+) -> dict:
+    """Insert and return a timed class session."""
+    res = (
+        get_supabase()
+        .table("class_sessions")
+        .insert(
+            {
+                "subject_id": subject_id,
+                "attendance_date": _iso_date(attendance_date),
+                "closes_at": closes_at.isoformat(),
+                "closed_early": False,
+                "qr_secret": qr_secret,
+            }
+        )
+        .execute()
+    )
+    return res.data[0]
+
+
+def get_session(session_id: int) -> dict | None:
+    """Fetch a class session by ID, or None."""
+    rows = (
+        get_supabase()
+        .table("class_sessions")
+        .select("*")
+        .eq("session_id", session_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def get_open_session_for_subject(subject_id: int, now: datetime) -> dict | None:
+    """Return the active open session for a subject, or None."""
+    rows = (
+        get_supabase()
+        .table("class_sessions")
+        .select("*")
+        .eq("subject_id", subject_id)
+        .eq("closed_early", False)
+        .gt("closes_at", now.isoformat())
+        .order("session_id", desc=True)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def close_session(session_id: int, now: datetime) -> None:
+    """Mark a class session closed immediately."""
+    (
+        get_supabase()
+        .table("class_sessions")
+        .update({"closed_early": True, "closes_at": now.isoformat()})
+        .eq("session_id", session_id)
+        .execute()
+    )
+
+
+def get_open_sessions_for_student(student_id: int, now: datetime) -> list[dict]:
+    """List open class sessions for subjects a student is enrolled in."""
+    subjects = get_student_subjects(student_id)
+    if not subjects:
+        return []
+    subj_map = {s["subject_id"]: s for s in subjects}
+    rows = (
+        get_supabase()
+        .table("class_sessions")
+        .select("*")
+        .in_("subject_id", list(subj_map.keys()))
+        .eq("closed_early", False)
+        .gt("closes_at", now.isoformat())
+        .order("session_id", desc=True)
+        .execute()
+        .data
+    )
+    out = []
+    for row in rows:
+        subj = subj_map.get(row["subject_id"], {})
+        item = row.copy()
+        item["subject_name"] = subj.get("name", "")
+        item["subject_code"] = subj.get("subject_code", "")
+        out.append(item)
+    return out
