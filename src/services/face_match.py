@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from src.services.face_encoder.base import DetectedFace
 from src.services.face_quality import cosine
+from src.utils import config
 
 HIGH_THRESHOLD = 0.50
 LOW_THRESHOLD = 0.35
@@ -32,11 +33,17 @@ def passes_detection_gate(face: DetectedFace) -> bool:
 def match_faces(
     faces_by_photo: list[list[DetectedFace]],
     candidates: list[dict],
-    high_threshold: float = HIGH_THRESHOLD,
-    low_threshold: float = LOW_THRESHOLD,
-    margin: float = MARGIN,
+    high_threshold: float | None = None,
+    low_threshold: float | None = None,
+    margin: float | None = None,
 ) -> list[MatchResult]:
     """Greedily match detected faces 1-to-1 against enrolled student embeddings."""
+    if high_threshold is None:
+        high_threshold = config.HIGH_THRESHOLD
+    if low_threshold is None:
+        low_threshold = config.LOW_THRESHOLD
+    if margin is None:
+        margin = config.MARGIN
     valid_faces: list[tuple[int, int, DetectedFace]] = []
     for p_idx, faces in enumerate(faces_by_photo):
         for f_idx, face in enumerate(faces):

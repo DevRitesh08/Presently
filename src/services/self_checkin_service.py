@@ -6,9 +6,9 @@ from src.database import db
 from src.services.consent_service import has_consent
 from src.services.errors import ServiceError
 from src.services.face_encoder import get_encoder
-from src.services.face_match import HIGH_THRESHOLD
 from src.services.face_quality import cosine
 from src.services.liveness_service import check_challenge, new_challenge
+from src.utils import config
 from src.utils.timeutil import now_ist
 
 MAX_ATTEMPTS = 3
@@ -97,7 +97,7 @@ def submit(
         check_challenge(stored_challenge, neutral_faces, action_faces, now=current)
 
         sim = cosine(neutral_faces[0].embedding, stored_vec)
-        if sim < HIGH_THRESHOLD:
+        if sim < config.HIGH_THRESHOLD:
             raise ServiceError("Face did not match your enrolled profile.")
     except ServiceError:
         _ATTEMPTS[key] = _ATTEMPTS.get(key, 0) + 1
