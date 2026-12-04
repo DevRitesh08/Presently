@@ -64,27 +64,30 @@ def leave_subject(student_id: int, subject_id: int) -> None:
 
 
 def list_student_subjects(student_id: int) -> list[dict]:
-    """Return enrolled subjects with total, attended, and attendance percent."""
+    """Return enrolled subjects with total, attended, pending, and attendance percent."""
     subjects = db.get_student_subjects(student_id)
     logs = db.get_student_attendance(student_id)
     stats: dict[int, dict[str, int]] = {}
     for row in logs:
         sid = row["subject_id"]
-        entry = stats.setdefault(sid, {"total": 0, "attended": 0})
+        entry = stats.setdefault(sid, {"total": 0, "attended": 0, "pending": 0})
         entry["total"] += 1
         if row.get("status") == "present":
             entry["attended"] += 1
+        elif row.get("status") == "pending_review":
+            entry["pending"] += 1
 
     out = []
     for subj in subjects:
         sid = subj["subject_id"]
-        entry = stats.get(sid, {"total": 0, "attended": 0})
+        entry = stats.get(sid, {"total": 0, "attended": 0, "pending": 0})
         total = entry["total"]
         attended = entry["attended"]
         percent = round(100 * attended / total) if total > 0 else 0
         item = subj.copy()
         item["total"] = total
         item["attended"] = attended
+        item["pending"] = entry["pending"]
         item["percent"] = percent
         out.append(item)
     return out

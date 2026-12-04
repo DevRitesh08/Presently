@@ -34,5 +34,7 @@ def logout() -> None:
         "enroll_thumbs",
         "enroll_cam_step",
         "reenroll_mode",
+        "attn_run",
+        "attn_input_step",
     ):
         st.session_state.pop(key, None)

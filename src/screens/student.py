@@ -99,6 +99,8 @@ def _classes_page(student_id: int) -> None:
         badges = []
         if subj["total"] > 0 and subj["percent"] < 75:
             badges.append(chip("Low attendance", tone="danger"))
+        if subj.get("pending", 0) > 0:
+            badges.append(chip(f"{subj['pending']} under review", tone="neutral"))
 
         def _actions(subject_id=sid, subject_name=subj["name"]) -> None:
             if confirm_id == subject_id:

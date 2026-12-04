@@ -36,6 +36,17 @@ Set `ENCODER_BACKEND=insightface` in `.env` (default). On the first face enrollm
 - Raw camera photos are never written to disk or saved in the database.
 - Students can re-enroll or delete their face template and consent record at any time from `Face profile`.
 
+## Taking attendance
+
+1. Open `Take attendance`, choose a subject and date (defaults to today in IST), and add 1 to 6 photos via upload or camera.
+2. Presently detects faces at 1280x1280 and compares each face to enrolled students using cosine similarity (`src/services/face_match.py`):
+   - `0.50` or above with a `0.05` gap over the next best student marks `present`.
+   - `0.35` to `0.50` (or closer than `0.05`) marks `pending_review` for the Review queue.
+   - Below `0.35` is treated as unmatched.
+3. For group photos, shoot in even lighting so faces are at least about 40 px wide; two shots from the left and right sides of the room help cover wide classrooms.
+4. Classroom photos stay in memory during analysis and are discarded on save, discard, or logout.
+5. If upgrading an existing Supabase database, run `sql/migrations/003_attendance_method.sql` in the SQL Editor.
+
 ## Folder structure
 
 ```text

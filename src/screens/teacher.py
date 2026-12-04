@@ -1,16 +1,43 @@
+import html
+
 import streamlit as st
 
+from src.components.chip import chip
 from src.components.dialog_create_subject import create_subject_dialog
 from src.components.dialog_share_subject import share_subject_dialog
 from src.components.sidebar_nav import sidebar_nav
 from src.components.stat_strip import stat_strip
 from src.components.subject_row import subject_row
+from src.services.attendance_service import (
+    MAX_FILE_BYTES,
+    MAX_PHOTOS,
+    analyze_photos,
+    existing_attendance,
+    save_attendance,
+)
 from src.services.auth_service import login_teacher, register_teacher
 from src.services.enrollment_service import count_subject_faces
 from src.services.errors import ServiceError
+from src.services.records_service import date_detail, list_subject_dates, to_csv
+from src.services.review_service import list_pending, pending_count, resolve
 from src.services.subject_service import list_subject_records, list_teacher_subjects
+from src.utils.annotate import draw_boxes
+from src.utils.images import make_thumbnail_bytes, to_rgb_array
 from src.utils.session import login, logout
-from src.utils.styles import hide_sidebar, page_header
+from src.utils.styles import TOKENS, eyebrow, hide_sidebar, page_header
+from src.utils.timeutil import today_ist
+
+_STATUS_LABEL = {
+    "present": "Present",
+    "pending_review": "Review",
+    "absent": "Absent",
+}
+_LABEL_STATUS = {v: k for k, v in _STATUS_LABEL.items()}
+_STATUS_TONE = {
+    "present": ("Present", "success"),
+    "pending_review": ("Pending review", "neutral"),
+    "absent": ("Absent", "danger"),
+}
 
 
 def _render_auth() -> None:
@@ -109,13 +136,267 @@ def _subjects_page(teacher_id: int) -> None:
         )
 
 
+def _clear_attn_run() -> None:
+    st.session_state.pop("attn_run", None)
+    st.session_state["attn_input_step"] = st.session_state.get("attn_input_step", 0) + 1
+
+
+def _render_attn_results(teacher_id: int, run: dict) -> None:
+    rows = run["rows"]
+    updated_rows = []
+    counts = {"present": 0, "pending_review": 0, "absent": 0}
+
+    for row in rows:
+        sid = row["student_id"]
+        choice = st.session_state.get(f"attn_override_{sid}")
+        status = _LABEL_STATUS.get(choice, row["status"]) if choice else row["status"]
+        method = "manual" if status != row["original_status"] else row["method"]
+        counts[status] += 1
+        updated_rows.append({**row, "status": status, "method": method})
+
+    stat_strip(
+        [
+            ("Present", counts["present"]),
+            ("Review", counts["pending_review"]),
+            ("Absent", counts["absent"]),
+            ("Unmatched faces", run["faces_unmatched"]),
+        ]
+    )
+    st.divider()
+
+    if run["faces_ignored"] > 0:
+        st.caption(f"Ignored {run['faces_ignored']} small or low-confidence detection(s).")
+    if run["faces_unmatched"] > 0:
+        st.info(f"{run['faces_unmatched']} face(s) did not match anyone in this class.")
+
+    no_face_count = sum(1 for r in rows if not r["has_face_enrolled"])
+    if no_face_count > 0:
+        st.info(
+            f"{no_face_count} enrolled student(s) have no face profile yet. "
+            "Mark them manually below."
+        )
+
+    previews = run.get("previews") or []
+    if previews:
+        cols = st.columns(min(len(previews), 2))
+        for idx, png in enumerate(previews):
+            with cols[idx % len(cols)]:
+                st.image(png, caption=f"Photo {idx + 1}", use_container_width=True)
+
+    if existing_attendance(teacher_id, run["subject_id"], run["attendance_date"]):
+        st.warning("Attendance for this date already exists. Saving will replace it.")
+
+    for row in updated_rows:
+        sid = row["student_id"]
+        label_text, tone = _STATUS_TONE[row["status"]]
+        conf_text = f"{row['confidence']:.2f}" if row["confidence"] is not None else "--"
+        with st.container(border=True, key=f"attn_row_{sid}"):
+            c1, c2, c3 = st.columns([3, 2, 3], vertical_alignment="center")
+            with c1:
+                st.markdown(
+                    f'<div style="font-weight: 500;">{html.escape(row["name"])}</div>'
+                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(row["roll_no"])}</div>',
+                    unsafe_allow_html=True,
+                )
+            with c2:
+                badges = [chip(label_text, tone=tone)]
+                if not row["has_face_enrolled"]:
+                    badges.append(chip("No face enrolled", tone="neutral"))
+                st.markdown(
+                    " ".join(badges)
+                    + f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.75rem; color: {TOKENS["muted"]}; margin-top: 0.25rem;">CONF {conf_text}</div>',
+                    unsafe_allow_html=True,
+                )
+            with c3:
+                st.segmented_control(
+                    "Status",
+                    options=["Present", "Review", "Absent"],
+                    default=_STATUS_LABEL[row["status"]],
+                    label_visibility="collapsed",
+                    key=f"attn_override_{sid}",
+                )
+
+    c_save, c_discard = st.columns(2)
+    with c_save:
+        if st.button("Save attendance", type="primary", use_container_width=True, key="attn_save_btn"):
+            try:
+                saved = save_attendance(
+                    teacher_id, run["subject_id"], run["attendance_date"], updated_rows
+                )
+                for row in updated_rows:
+                    st.session_state.pop(f"attn_override_{row['student_id']}", None)
+                _clear_attn_run()
+                st.toast(
+                    f"Saved: {saved['present']} present, {saved['pending_review']} review, {saved['absent']} absent"
+                )
+                st.rerun()
+            except ServiceError as exc:
+                st.error(str(exc))
+    with c_discard:
+        if st.button("Discard", use_container_width=True, key="attn_discard_btn"):
+            for row in updated_rows:
+                st.session_state.pop(f"attn_override_{row['student_id']}", None)
+            _clear_attn_run()
+            st.rerun()
+
+
+def _take_attendance_page(teacher_id: int) -> None:
+    page_header("02 / TAKE ATTENDANCE", "Take attendance", "Match classroom photos against enrolled faces.")
+    subjects = list_teacher_subjects(teacher_id)
+    if not subjects:
+        st.caption("Create a subject first before taking attendance.")
+        return
+
+    run = st.session_state.get("attn_run")
+    if run:
+        _render_attn_results(teacher_id, run)
+        return
+
+    options = {f"{s['name']} ({s['subject_code']})": s["subject_id"] for s in subjects}
+    c1, c2, c3 = st.columns([3, 2, 2])
+    with c1:
+        selected_label = st.selectbox("Subject", options=list(options.keys()), key="attn_subj_sel")
+    with c2:
+        attn_date = st.date_input(
+            "Date", value=today_ist(), max_value=today_ist(), key="attn_date_input"
+        )
+    with c3:
+        source = st.segmented_control(
+            "Photo source", options=["Upload", "Camera"], default="Upload", key="attn_src_toggle"
+        )
+
+    step = st.session_state.get("attn_input_step", 0)
+    files = []
+    if source == "Camera":
+        cam = st.camera_input("Capture classroom photo", key=f"attn_cam_{step}")
+        if cam is not None:
+            files = [cam]
+    else:
+        uploaded = st.file_uploader(
+            f"Upload up to {MAX_PHOTOS} photos (jpg or png, max 10 MB each)",
+            type=["jpg", "jpeg", "png"],
+            accept_multiple_files=True,
+            key=f"attn_upload_{step}",
+        )
+        files = list(uploaded or [])
+
+    if len(files) > MAX_PHOTOS:
+        st.error(f"Select at most {MAX_PHOTOS} photos.")
+        files = []
+
+    oversized = [f.name for f in files if getattr(f, "size", 0) > MAX_FILE_BYTES]
+    if oversized:
+        st.error(f"File(s) exceed 10 MB limit: {', '.join(oversized)}")
+        files = []
+
+    if files:
+        cols = st.columns(len(files))
+        for idx, (col, f) in enumerate(zip(cols, files), start=1):
+            with col:
+                rgb_thumb = to_rgb_array(f, max_side=256)
+                st.image(make_thumbnail_bytes(rgb_thumb), caption=f"#{idx}", width=96)
+                if hasattr(f, "seek"):
+                    f.seek(0)
+
+    c_go, c_clear = st.columns(2)
+    with c_go:
+        if st.button(
+            "Analyze",
+            type="primary",
+            disabled=not files,
+            use_container_width=True,
+            key="attn_analyze_btn",
+        ):
+            try:
+                subject_id = options[selected_label]
+                images = []
+                for f in files:
+                    if hasattr(f, "seek"):
+                        f.seek(0)
+                    images.append(to_rgb_array(f, max_side=2560))
+
+                with st.spinner("Analyzing faces..."):
+                    result = analyze_photos(teacher_id, subject_id, images)
+                previews = [
+                    draw_boxes(
+                        img,
+                        [b for b in result["boxes"] if b["photo_index"] == p_idx],
+                    )
+                    for p_idx, img in enumerate(images)
+                ]
+                st.session_state["attn_run"] = {
+                    "subject_id": subject_id,
+                    "attendance_date": attn_date,
+                    "rows": result["rows"],
+                    "faces_total": result["faces_total"],
+                    "faces_ignored": result["faces_ignored"],
+                    "faces_unmatched": result["faces_unmatched"],
+                    "previews": previews,
+                }
+                st.rerun()
+            except ServiceError as exc:
+                st.error(str(exc))
+    with c_clear:
+        if st.button("Clear photos", use_container_width=True, key="attn_clear_btn"):
+            _clear_attn_run()
+            st.rerun()
+
+
+def _review_page(teacher_id: int) -> None:
+    page_header("04 / REVIEW", "Review queue", "Approve or reject uncertain matches.")
+    items = list_pending(teacher_id)
+    stat_strip([("Waiting review", len(items))])
+    st.divider()
+
+    if not items:
+        st.caption("Nothing waiting for review.")
+        return
+
+    current_group = None
+    for item in items:
+        group = (item["attendance_date"], item["subject_name"])
+        if group != current_group:
+            current_group = group
+            eyebrow(f"{item['attendance_date']} · {item['subject_name']}")
+
+        log_id = item["id"]
+        conf_text = f"{item['confidence']:.2f}" if item["confidence"] is not None else "--"
+        with st.container(border=True, key=f"review_row_{log_id}"):
+            c1, c2, c3 = st.columns([3, 2, 2], vertical_alignment="center")
+            with c1:
+                st.markdown(
+                    f'<div style="font-weight: 500;">{html.escape(item["student_name"])}</div>'
+                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(item["roll_no"])}</div>',
+                    unsafe_allow_html=True,
+                )
+            with c2:
+                st.markdown(
+                    chip("Pending review", tone="neutral")
+                    + f' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]}; margin-left: 0.4rem;">{conf_text}</span>',
+                    unsafe_allow_html=True,
+                )
+            with c3:
+                b1, b2 = st.columns(2)
+                with b1:
+                    if st.button("Approve", key=f"rev_ok_{log_id}", use_container_width=True):
+                        resolve(teacher_id, log_id, True)
+                        st.toast("Marked present")
+                        st.rerun()
+                with b2:
+                    if st.button("Reject", key=f"rev_no_{log_id}", use_container_width=True):
+                        resolve(teacher_id, log_id, False)
+                        st.toast("Marked absent")
+                        st.rerun()
+
+
 def _records_page(teacher_id: int) -> None:
-    page_header("05 / RECORDS", "Records", "Attendance summary by date and subject.")
+    page_header("05 / RECORDS", "Records", "Attendance history and CSV export.")
     st.divider()
     rows = list_subject_records(teacher_id)
     if not rows:
         st.caption("No attendance taken yet.")
         return
+
     table = [
         {
             "Date": row["attendance_date"],
@@ -126,6 +407,48 @@ def _records_page(teacher_id: int) -> None:
     ]
     st.dataframe(table, use_container_width=True, hide_index=True)
 
+    st.divider()
+    eyebrow("DATE DETAIL")
+    subjects = list_teacher_subjects(teacher_id)
+    subj_map = {f"{s['name']} ({s['subject_code']})": s for s in subjects}
+    chosen_label = st.selectbox("Subject", options=list(subj_map.keys()), key="rec_subj_sel")
+    chosen_subj = subj_map[chosen_label]
+    dates = list_subject_dates(teacher_id, chosen_subj["subject_id"])
+    if not dates:
+        st.caption("No attendance recorded for this subject yet.")
+        return
+
+    chosen_date = st.selectbox(
+        "Date", options=dates, format_func=lambda d: d.isoformat(), key="rec_date_sel"
+    )
+    detail = date_detail(teacher_id, chosen_subj["subject_id"], chosen_date)
+    st.download_button(
+        "Download CSV",
+        data=to_csv(detail),
+        file_name=f"{chosen_subj['subject_code']}_{chosen_date.isoformat()}.csv",
+        mime="text/csv",
+        key="rec_csv_btn",
+    )
+
+    for entry in detail:
+        label_text, tone = _STATUS_TONE.get(entry["status"], ("Absent", "danger"))
+        conf = f"{entry['confidence']:.2f}" if entry["confidence"] is not None else "--"
+        with st.container(border=True, key=f"rec_row_{entry['roll_no']}"):
+            c1, c2, c3 = st.columns([3, 2, 2], vertical_alignment="center")
+            with c1:
+                st.markdown(
+                    f'<div style="font-weight: 500;">{html.escape(entry["name"])}</div>'
+                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(entry["roll_no"])}</div>',
+                    unsafe_allow_html=True,
+                )
+            with c2:
+                st.markdown(chip(label_text, tone=tone), unsafe_allow_html=True)
+            with c3:
+                st.markdown(
+                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(entry["method"].upper())} · {conf}</div>',
+                    unsafe_allow_html=True,
+                )
+
 
 def teacher_screen() -> None:
     """Render teacher auth when logged out, or the teacher dashboard when signed in."""
@@ -134,8 +457,19 @@ def teacher_screen() -> None:
         _render_auth()
         return
 
-    page = sidebar_nav(["Subjects", "Records"], "teacher_page", user["name"])
+    tid = user["teacher_id"]
+    pending = pending_count(tid)
+    page = sidebar_nav(
+        ["Subjects", "Take attendance", "Review", "Records"],
+        "teacher_page",
+        user["name"],
+        badge_counts={"Review": pending},
+    )
     if page == "Subjects":
-        _subjects_page(user["teacher_id"])
+        _subjects_page(tid)
+    elif page == "Take attendance":
+        _take_attendance_page(tid)
+    elif page == "Review":
+        _review_page(tid)
     else:
-        _records_page(user["teacher_id"])
+        _records_page(tid)
