@@ -50,7 +50,7 @@ def get_teacher_by_username(username: str) -> dict | None:
 
 
 def create_student(roll_no: str, name: str, password_hash: str) -> dict:
-    """Insert and return a student record."""
+    """Insert and return a student record without face_embedding."""
     try:
         res = (
             get_supabase()
@@ -58,7 +58,8 @@ def create_student(roll_no: str, name: str, password_hash: str) -> dict:
             .insert({"roll_no": roll_no, "name": name, "password_hash": password_hash})
             .execute()
         )
-        return res.data[0]
+        row = res.data[0]
+        return {k: v for k, v in row.items() if k != "face_embedding"}
     except Exception as exc:
         _raise_if_duplicate(exc)
 
@@ -264,12 +265,16 @@ def set_consent(student_id: int, consent_at) -> None:
 
 def set_face_embedding(student_id: int, embedding: list[float] | None) -> None:
     """Store or clear a student's 512-d face embedding."""
-    if embedding is not None and len(embedding) != 512:
-        raise ValueError("face_embedding must have length 512")
+    if embedding is not None:
+        if len(embedding) != 512:
+            raise ValueError("face_embedding must have length 512")
+        payload = "[" + ",".join(str(float(x)) for x in embedding) + "]"
+    else:
+        payload = None
     (
         get_supabase()
         .table("students")
-        .update({"face_embedding": embedding})
+        .update({"face_embedding": payload})
         .eq("student_id", student_id)
         .execute()
     )

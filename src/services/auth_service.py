@@ -31,7 +31,7 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def _clean_user(user: dict) -> dict:
-    return {k: v for k, v in user.items() if k != "password_hash"}
+    return {k: v for k, v in user.items() if k not in {"password_hash", "face_embedding"}}
 
 
 def _validate_name(name: str) -> str:

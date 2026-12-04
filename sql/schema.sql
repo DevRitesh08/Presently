@@ -49,3 +49,13 @@ alter table students enable row level security;
 alter table subjects enable row level security;
 alter table enrollments enable row level security;
 alter table attendance_logs enable row level security;
+
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table
+    teachers,
+    students,
+    subjects,
+    enrollments,
+    attendance_logs
+to service_role;
+grant usage, select on all sequences in schema public to service_role;
