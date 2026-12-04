@@ -112,6 +112,20 @@ def apply_theme() -> None:
         background-color: {t["raised"]} !important;
     }}
 
+    .stButton > button[kind="tertiary"],
+    [data-testid="stBaseButton-tertiary"] {{
+        background-color: transparent !important;
+        color: {t["muted"]} !important;
+        border: none !important;
+        padding: 0.2rem 0 !important;
+    }}
+
+    .stButton > button[kind="tertiary"]:hover,
+    [data-testid="stBaseButton-tertiary"]:hover {{
+        color: {t["text"]} !important;
+        background-color: transparent !important;
+    }}
+
     input, textarea, [data-baseweb="input"] > div, [data-baseweb="select"] > div {{
         background-color: {t["surface"]} !important;
         border-color: {t["border"]} !important;
