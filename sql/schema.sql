@@ -40,6 +40,7 @@ create table attendance_logs (
     attendance_date date not null,
     status text not null check (status in ('present', 'absent', 'pending_review')),
     confidence real null,
+    method text not null default 'face' check (method in ('face', 'manual')),
     marked_at timestamptz not null default now(),
     unique (subject_id, student_id, attendance_date)
 );

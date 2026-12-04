@@ -205,6 +205,7 @@ def upsert_attendance(rows: list[dict]) -> None:
             "attendance_date": _iso_date(item["attendance_date"]),
             "status": item["status"],
             "confidence": item.get("confidence"),
+            "method": item.get("method", "face"),
             "marked_at": now_iso,
         }
         for item in rows
@@ -349,3 +350,91 @@ def clear_face_data(student_id: int) -> None:
         .eq("student_id", student_id)
         .execute()
     )
+
+
+def get_attendance_for_date(subject_id: int, attendance_date: date | str) -> list[dict]:
+    """List attendance rows for one subject on a given date."""
+    return (
+        get_supabase()
+        .table("attendance_logs")
+        .select("*")
+        .eq("subject_id", subject_id)
+        .eq("attendance_date", _iso_date(attendance_date))
+        .execute()
+        .data
+    )
+
+
+def get_pending_reviews(teacher_id: int) -> list[dict]:
+    """List pending_review attendance rows for a teacher's subjects, oldest first."""
+    rows = (
+        get_supabase()
+        .table("attendance_logs")
+        .select(
+            "id, subject_id, student_id, attendance_date, confidence, "
+            "subjects!inner(name, teacher_id), students(name, roll_no)"
+        )
+        .eq("status", "pending_review")
+        .eq("subjects.teacher_id", teacher_id)
+        .order("attendance_date")
+        .execute()
+        .data
+    )
+    out = []
+    for row in rows:
+        subj = row.get("subjects") or {}
+        stud = row.get("students") or {}
+        out.append(
+            {
+                "id": row["id"],
+                "subject_id": row["subject_id"],
+                "subject_name": subj.get("name", ""),
+                "student_id": row["student_id"],
+                "student_name": stud.get("name", ""),
+                "roll_no": stud.get("roll_no", ""),
+                "attendance_date": row["attendance_date"],
+                "confidence": row.get("confidence"),
+            }
+        )
+    return out
+
+
+def get_attendance_log(log_id: int) -> dict | None:
+    """Fetch an attendance row with its subject owner for authorization checks."""
+    rows = (
+        get_supabase()
+        .table("attendance_logs")
+        .select("id, subject_id, subjects(teacher_id)")
+        .eq("id", log_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def resolve_attendance(log_id: int, status: str) -> None:
+    """Resolve a pending attendance row as present or absent with method='manual'."""
+    if status not in ("present", "absent"):
+        raise ValueError("Resolved status must be 'present' or 'absent'")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    (
+        get_supabase()
+        .table("attendance_logs")
+        .update({"status": status, "method": "manual", "marked_at": now_iso})
+        .eq("id", log_id)
+        .execute()
+    )
+
+
+def count_pending_reviews(teacher_id: int) -> int:
+    """Count pending_review rows across all subjects owned by a teacher."""
+    res = (
+        get_supabase()
+        .table("attendance_logs")
+        .select("id, subjects!inner(teacher_id)", count="exact")
+        .eq("status", "pending_review")
+        .eq("subjects.teacher_id", teacher_id)
+        .execute()
+    )
+    return res.count or 0
