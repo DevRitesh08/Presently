@@ -238,3 +238,109 @@ def get_student_attendance(student_id: int) -> list[dict]:
         .execute()
         .data
     )
+
+
+def parse_pgvector(value) -> list[float] | None:
+    """Convert a pgvector list or '[0.1,0.2,...]' string into floats."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        body = value.strip().strip("[]")
+        return [float(x) for x in body.split(",")] if body else None
+    return [float(x) for x in value]
+
+
+def set_consent(student_id: int, consent_at) -> None:
+    """Store the student's consent timestamp."""
+    ts = consent_at.isoformat() if isinstance(consent_at, datetime) else str(consent_at)
+    (
+        get_supabase()
+        .table("students")
+        .update({"consent_at": ts})
+        .eq("student_id", student_id)
+        .execute()
+    )
+
+
+def set_face_embedding(student_id: int, embedding: list[float] | None) -> None:
+    """Store or clear a student's 512-d face embedding."""
+    if embedding is not None and len(embedding) != 512:
+        raise ValueError("face_embedding must have length 512")
+    (
+        get_supabase()
+        .table("students")
+        .update({"face_embedding": embedding})
+        .eq("student_id", student_id)
+        .execute()
+    )
+
+
+def get_face_embedding(student_id: int) -> list[float] | None:
+    """Fetch and parse a student's stored face embedding, or None."""
+    rows = (
+        get_supabase()
+        .table("students")
+        .select("face_embedding")
+        .eq("student_id", student_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    if not rows:
+        return None
+    return parse_pgvector(rows[0].get("face_embedding"))
+
+
+def get_all_face_embeddings(exclude_student_id: int | None = None) -> list[dict]:
+    """Return {student_id, face_embedding} for enrolled faces, optionally excluding one."""
+    query = (
+        get_supabase()
+        .table("students")
+        .select("student_id, face_embedding")
+        .not_.is_("face_embedding", "null")
+    )
+    if exclude_student_id is not None:
+        query = query.neq("student_id", exclude_student_id)
+    rows = query.execute().data
+    return [
+        {
+            "student_id": row["student_id"],
+            "face_embedding": parse_pgvector(row["face_embedding"]),
+        }
+        for row in rows
+        if row.get("face_embedding") is not None
+    ]
+
+
+def get_subject_face_embeddings(subject_id: int) -> list[dict]:
+    """Return {student_id, face_embedding} for students enrolled in a subject."""
+    rows = (
+        get_supabase()
+        .table("enrollments")
+        .select("students(student_id, face_embedding)")
+        .eq("subject_id", subject_id)
+        .execute()
+        .data
+    )
+    out = []
+    for row in rows:
+        student = row.get("students")
+        if student and student.get("face_embedding") is not None:
+            out.append(
+                {
+                    "student_id": student["student_id"],
+                    "face_embedding": parse_pgvector(student["face_embedding"]),
+                }
+            )
+    return out
+
+
+def clear_face_data(student_id: int) -> None:
+    """Clear both face_embedding and consent_at for a student."""
+    (
+        get_supabase()
+        .table("students")
+        .update({"face_embedding": None, "consent_at": None})
+        .eq("student_id", student_id)
+        .execute()
+    )
