@@ -21,8 +21,14 @@ def login(role: str, user: dict | None = None) -> None:
 
 
 def logout() -> None:
-    """Clear the active role, user, and auth mode from session state."""
+    """Clear the active role, user, and navigation state from session state."""
     st.session_state["role"] = None
     st.session_state["user"] = None
-    st.session_state.pop("teacher_auth_mode", None)
-    st.session_state.pop("student_auth_mode", None)
+    for key in (
+        "teacher_auth_mode",
+        "student_auth_mode",
+        "teacher_page",
+        "student_page",
+        "confirm_leave_subject_id",
+    ):
+        st.session_state.pop(key, None)

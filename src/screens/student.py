@@ -1,9 +1,16 @@
 import streamlit as st
 
+from src.components.chip import chip
+from src.components.dialog_auto_enroll import auto_enroll_dialog
+from src.components.dialog_enroll import enroll_dialog
+from src.components.sidebar_nav import sidebar_nav
+from src.components.stat_strip import stat_strip
+from src.components.subject_row import subject_row
 from src.services.auth_service import login_student, register_student
 from src.services.errors import ServiceError
+from src.services.subject_service import leave_subject, list_student_subjects
 from src.utils.session import login, logout
-from src.utils.styles import hide_sidebar, page_header, sidebar_shell
+from src.utils.styles import hide_sidebar, page_header
 
 
 def _render_auth() -> None:
@@ -19,8 +26,7 @@ def _render_auth() -> None:
     if pending_code:
         st.info(f"Sign in or register to join class {pending_code}.")
 
-    is_login = st.session_state["student_auth_mode"] == "login"
-    if is_login:
+    if st.session_state["student_auth_mode"] == "login":
         page_header("STUDENT LOGIN", "Sign in", "Use your roll number and password.")
         with st.form("student_login_form"):
             roll_no = st.text_input("Roll number", placeholder="CS2026-01")
@@ -62,22 +68,69 @@ def _render_auth() -> None:
             st.rerun()
 
 
+def _classes_page(student_id: int) -> None:
+    page_header("01 / MY CLASSES", "My classes", "Your enrolled subjects and attendance.")
+    subjects = list_student_subjects(student_id)
+    total_classes = sum(s["total"] for s in subjects)
+    total_attended = sum(s["attended"] for s in subjects)
+    overall = round(100 * total_attended / total_classes) if total_classes > 0 else 0
+    stat_strip([("Classes", len(subjects)), ("Overall attendance", f"{overall}%")])
+    st.divider()
+
+    if st.button("Join a class", type="primary", key="student_join_class_btn"):
+        enroll_dialog(student_id)
+
+    if not subjects:
+        st.caption("You are not enrolled in any classes yet.")
+        return
+
+    confirm_id = st.session_state.get("confirm_leave_subject_id")
+    for subj in subjects:
+        sid = subj["subject_id"]
+        badges = []
+        if subj["total"] > 0 and subj["percent"] < 75:
+            badges.append(chip("Low attendance", tone="danger"))
+
+        def _actions(subject_id=sid, subject_name=subj["name"]) -> None:
+            if confirm_id == subject_id:
+                c1, c2 = st.columns(2)
+                with c1:
+                    if st.button("Confirm", key=f"leave_yes_{subject_id}", use_container_width=True):
+                        leave_subject(student_id, subject_id)
+                        st.session_state.pop("confirm_leave_subject_id", None)
+                        st.toast(f"Left {subject_name}")
+                        st.rerun()
+                with c2:
+                    if st.button("Cancel", key=f"leave_no_{subject_id}", use_container_width=True):
+                        st.session_state.pop("confirm_leave_subject_id", None)
+                        st.rerun()
+            else:
+                if st.button("Unenroll", key=f"leave_ask_{subject_id}", use_container_width=True):
+                    st.session_state["confirm_leave_subject_id"] = subject_id
+                    st.rerun()
+
+        subject_row(
+            name=subj["name"],
+            code=subj["subject_code"],
+            stats=[f"{subj['attended']} / {subj['total']} ({subj['percent']}%)"],
+            progress=subj["percent"] / 100,
+            badges_html=badges,
+            render_actions=_actions,
+            key=f"student_subj_row_{sid}",
+        )
+
+
 def student_screen() -> None:
-    """Render student auth when logged out, or the student workspace when signed in."""
+    """Render student auth when logged out, or the student dashboard when signed in."""
     user = st.session_state.get("user")
     if not user:
         _render_auth()
         return
 
-    if sidebar_shell("student_logout_btn"):
-        logout()
-        st.rerun()
-    page_header(
-        "01 / MY CLASSES",
-        f"Welcome, {user['name']}",
-        "Class enrollment and attendance history are coming next.",
-    )
+    sidebar_nav(["My classes"], "student_page", user["name"])
+
     pending_code = st.session_state.get("pending_join_code")
     if pending_code:
-        st.info(f"You were invited to join: {pending_code}")
-    st.caption("Dashboard coming soon.")
+        auto_enroll_dialog(user["student_id"], pending_code)
+
+    _classes_page(user["student_id"])
