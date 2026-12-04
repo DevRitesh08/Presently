@@ -36,5 +36,8 @@ def logout() -> None:
         "reenroll_mode",
         "attn_run",
         "attn_input_step",
+        "checkin_state",
+        "checkin_step",
+        "checkin_result",
     ):
         st.session_state.pop(key, None)

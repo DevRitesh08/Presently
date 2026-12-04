@@ -1,5 +1,7 @@
 import html
 
+from datetime import datetime
+
 import streamlit as st
 
 from src.components.chip import chip
@@ -20,12 +22,18 @@ from src.services.enrollment_service import count_subject_faces
 from src.services.errors import ServiceError
 from src.services.records_service import date_detail, list_subject_dates, to_csv
 from src.services.review_service import list_pending, pending_count, resolve
+from src.services.session_service import (
+    close_session,
+    get_live_session,
+    list_checkins,
+    open_session,
+)
 from src.services.subject_service import list_subject_records, list_teacher_subjects
 from src.utils.annotate import draw_boxes
 from src.utils.images import make_thumbnail_bytes, to_rgb_array
 from src.utils.session import login, logout
 from src.utils.styles import TOKENS, eyebrow, hide_sidebar, page_header
-from src.utils.timeutil import today_ist
+from src.utils.timeutil import now_ist, today_ist
 
 _STATUS_LABEL = {
     "present": "Present",
@@ -342,6 +350,81 @@ def _take_attendance_page(teacher_id: int) -> None:
             st.rerun()
 
 
+def _live_session_page(teacher_id: int) -> None:
+    page_header("03 / LIVE SESSION", "Live session", "Open a timed self check-in window.")
+    subjects = list_teacher_subjects(teacher_id)
+    if not subjects:
+        st.caption("Create a subject first before opening a live session.")
+        return
+
+    options = {f"{s['name']} ({s['subject_code']})": s["subject_id"] for s in subjects}
+    c1, c2, c3 = st.columns([3, 2, 2], vertical_alignment="bottom")
+    with c1:
+        selected_label = st.selectbox("Subject", options=list(options.keys()), key="live_subj_sel")
+    with c2:
+        minutes = st.number_input("Minutes open", min_value=1, max_value=60, value=10, key="live_mins")
+    with c3:
+        if st.button("Open session", type="primary", use_container_width=True, key="live_open_btn"):
+            try:
+                open_session(teacher_id, options[selected_label], int(minutes))
+                st.toast("Live session opened")
+                st.rerun()
+            except ServiceError as exc:
+                st.error(str(exc))
+
+    subject_id = options[selected_label]
+    live = get_live_session(teacher_id, subject_id)
+    st.divider()
+    if not live:
+        st.caption("No live session open for this subject.")
+        return
+
+    closes_dt = datetime.fromisoformat(str(live["closes_at"]).replace("Z", "+00:00"))
+    remaining_secs = max(0, int((closes_dt - now_ist()).total_seconds()))
+    mins_left, secs_left = divmod(remaining_secs, 60)
+
+    head_left, head_right = st.columns([3, 1], vertical_alignment="center")
+    with head_left:
+        st.markdown(
+            chip("OPEN", tone="success")
+            + f' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.85rem; color: {TOKENS["muted"]}; margin-left: 0.5rem;">TIME LEFT {mins_left:02d}:{secs_left:02d}</span>',
+            unsafe_allow_html=True,
+        )
+    with head_right:
+        if st.button("Close session", use_container_width=True, key="live_close_btn"):
+            close_session(teacher_id, live["session_id"])
+            st.toast("Session closed")
+            st.rerun()
+
+    @st.fragment(run_every=5)
+    def _live_checkins() -> None:
+        checkins = list_checkins(teacher_id, live["session_id"])
+        eyebrow(f"CHECKED IN ({len(checkins)})")
+        if not checkins:
+            st.caption("Waiting for students to check in.")
+            return
+        for row in checkins:
+            conf = f"{row['confidence']:.2f}" if row["confidence"] is not None else "--"
+            marked = str(row.get("marked_at", ""))[:19].replace("T", " ")
+            with st.container(border=True, key=f"live_ci_{row['student_id']}"):
+                r1, r2, r3 = st.columns([3, 2, 2], vertical_alignment="center")
+                with r1:
+                    st.markdown(
+                        f'<div style="font-weight: 500;">{html.escape(row["name"])}</div>'
+                        f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(row["roll_no"])}</div>',
+                        unsafe_allow_html=True,
+                    )
+                with r2:
+                    st.markdown(chip("Checked in", tone="success"), unsafe_allow_html=True)
+                with r3:
+                    st.markdown(
+                        f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(marked)} · {conf}</div>',
+                        unsafe_allow_html=True,
+                    )
+
+    _live_checkins()
+
+
 def _review_page(teacher_id: int) -> None:
     page_header("04 / REVIEW", "Review queue", "Approve or reject uncertain matches.")
     items = list_pending(teacher_id)
@@ -460,7 +543,7 @@ def teacher_screen() -> None:
     tid = user["teacher_id"]
     pending = pending_count(tid)
     page = sidebar_nav(
-        ["Subjects", "Take attendance", "Review", "Records"],
+        ["Subjects", "Take attendance", "Live session", "Review", "Records"],
         "teacher_page",
         user["name"],
         badge_counts={"Review": pending},
@@ -469,6 +552,8 @@ def teacher_screen() -> None:
         _subjects_page(tid)
     elif page == "Take attendance":
         _take_attendance_page(tid)
+    elif page == "Live session":
+        _live_session_page(tid)
     elif page == "Review":
         _review_page(tid)
     else:

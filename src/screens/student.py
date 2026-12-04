@@ -16,10 +16,12 @@ from src.services.enrollment_service import (
 )
 from src.services.errors import ServiceError
 from src.services.face_quality import MAX_PHOTOS, MIN_PHOTOS
+from src.services.self_checkin_service import begin as begin_checkin, submit as submit_checkin
+from src.services.session_service import list_open_for_student
 from src.services.subject_service import leave_subject, list_student_subjects
 from src.utils.images import make_thumbnail_bytes, to_rgb_array
 from src.utils.session import login, logout
-from src.utils.styles import eyebrow, hide_sidebar, page_header
+from src.utils.styles import TOKENS, eyebrow, hide_sidebar, page_header
 
 
 def _render_auth() -> None:
@@ -254,6 +256,117 @@ def _face_profile_page(student_id: int) -> None:
             delete_face_dialog(student_id)
 
 
+def _clear_checkin_state() -> None:
+    st.session_state.pop("checkin_state", None)
+    st.session_state["checkin_step"] = st.session_state.get("checkin_step", 0) + 1
+
+
+def _checkin_page(student_id: int) -> None:
+    page_header("02 / CHECK IN", "Self check-in", "Verify your face and complete the liveness check.")
+
+    last_result = st.session_state.get("checkin_result")
+    if last_result:
+        st.markdown(
+            chip("Checked in", tone="success")
+            + f' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.85rem; color: {TOKENS["muted"]}; margin-left: 0.5rem;">CONF {last_result["confidence"]:.2f}</span>',
+            unsafe_allow_html=True,
+        )
+        if st.button("Done", key="ci_done_btn"):
+            st.session_state.pop("checkin_result", None)
+            st.rerun()
+        return
+
+    active = st.session_state.get("checkin_state")
+    if not active:
+        sessions = list_open_for_student(student_id)
+        if not sessions:
+            st.caption("No live class sessions open right now.")
+            return
+
+        for sess in sessions:
+            sid = sess["session_id"]
+
+            def _start_action(s=sess, session_id=sid) -> None:
+                if st.button(
+                    "Start check-in",
+                    type="primary",
+                    key=f"ci_start_{session_id}",
+                    use_container_width=True,
+                ):
+                    try:
+                        challenge = begin_checkin(student_id, session_id)
+                        st.session_state["checkin_state"] = {
+                            "session_id": session_id,
+                            "subject_name": s["subject_name"],
+                            "challenge": challenge,
+                        }
+                        st.rerun()
+                    except ServiceError as exc:
+                        st.error(str(exc))
+
+            subject_row(
+                name=sess["subject_name"],
+                code=sess["subject_code"],
+                stats=[f"DATE {sess['attendance_date']}"],
+                render_actions=_start_action,
+                key=f"ci_sess_row_{sid}",
+            )
+        return
+
+    challenge = active["challenge"]
+    step = st.session_state.get("checkin_step", 0)
+    instruction = "TURN YOUR HEAD LEFT" if challenge["kind"] == "turn_left" else "TURN YOUR HEAD RIGHT"
+
+    eyebrow("STEP 1 / 3 · NEUTRAL PHOTO")
+    neutral_file = st.camera_input(
+        "Look straight at the camera", key=f"ci_neutral_{step}"
+    )
+
+    st.divider()
+    eyebrow("STEP 2 / 3 · LIVENESS ACTION (60 SECONDS)")
+    st.markdown(
+        f'<h2 style="font-weight: 300; letter-spacing: -0.02em; margin: 0.25rem 0 0.5rem 0;">{instruction}</h2>',
+        unsafe_allow_html=True,
+    )
+    st.caption("Complete within 60 seconds of starting check-in.")
+    action_file = st.camera_input(
+        f"Capture while turning ({instruction.lower()})", key=f"ci_action_{step}"
+    )
+
+    st.divider()
+    eyebrow("STEP 3 / 3 · SUBMIT")
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button(
+            "Submit check-in",
+            type="primary",
+            disabled=neutral_file is None or action_file is None,
+            use_container_width=True,
+            key="ci_submit_btn",
+        ):
+            try:
+                neutral_rgb = to_rgb_array(neutral_file)
+                action_rgb = to_rgb_array(action_file)
+                res = submit_checkin(
+                    student_id,
+                    active["session_id"],
+                    challenge,
+                    neutral_rgb,
+                    action_rgb,
+                )
+                _clear_checkin_state()
+                st.session_state["checkin_result"] = res
+                st.toast("Checked in")
+                st.rerun()
+            except ServiceError as exc:
+                _clear_checkin_state()
+                st.error(str(exc))
+    with c2:
+        if st.button("Cancel", use_container_width=True, key="ci_cancel_btn"):
+            _clear_checkin_state()
+            st.rerun()
+
+
 def student_screen() -> None:
     """Render student auth when logged out, or the student dashboard when signed in."""
     user = st.session_state.get("user")
@@ -261,13 +374,15 @@ def student_screen() -> None:
         _render_auth()
         return
 
-    page = sidebar_nav(["My classes", "Face profile"], "student_page", user["name"])
+    page = sidebar_nav(["My classes", "Check in", "Face profile"], "student_page", user["name"])
 
     pending_code = st.session_state.get("pending_join_code")
     if pending_code:
         auto_enroll_dialog(user["student_id"], pending_code)
 
-    if page == "Face profile":
+    if page == "Check in":
+        _checkin_page(user["student_id"])
+    elif page == "Face profile":
         _face_profile_page(user["student_id"])
     else:
         _classes_page(user["student_id"])

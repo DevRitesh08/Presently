@@ -47,6 +47,19 @@ Set `ENCODER_BACKEND=insightface` in `.env` (default). On the first face enrollm
 4. Classroom photos stay in memory during analysis and are discarded on save, discard, or logout.
 5. If upgrading an existing Supabase database, run `sql/migrations/003_attendance_method.sql` in the SQL Editor.
 
+## Live sessions and liveness check
+
+1. Teachers open a timed window (`1` to `60` minutes) from `Live session`. Checked-in students appear automatically every 5 seconds.
+2. Students open `Check in`, take a neutral front-facing photo, then take a second photo turning their head left or right within 60 seconds.
+3. Liveness scope: the head-turn challenge stops holding up a static photo to the camera, because a flat print cannot turn on cue. It does not defend against video replay or 3D masks.
+4. To calibrate left/right yaw sign for your webcam, run:
+   ```bash
+   python scripts/check_yaw.py neutral.jpg turned.jpg
+   ```
+   and adjust `YAW_SIGN` in `src/services/liveness_service.py` if needed.
+5. Both check-in photos stay in memory only and are discarded immediately after verification.
+6. If upgrading an existing Supabase database, run `sql/migrations/004_sessions_and_liveness.sql` in the SQL Editor.
+
 ## Folder structure
 
 ```text
