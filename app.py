@@ -7,15 +7,22 @@ from src.utils.session import init_session
 from src.utils.styles import apply_theme
 
 
-def _handle_join_link() -> None:
+def _handle_deep_links() -> None:
     join_code = st.query_params.get("join-code")
-    if not join_code:
-        return
-    st.session_state["pending_join_code"] = str(join_code).strip().upper()
-    del st.query_params["join-code"]
-    if st.session_state["role"] != "student":
-        st.session_state["role"] = "student"
-        st.rerun()
+    if join_code:
+        st.session_state["pending_join_code"] = str(join_code).strip().upper()
+        del st.query_params["join-code"]
+        if st.session_state["role"] != "student":
+            st.session_state["role"] = "student"
+            st.rerun()
+
+    checkin = st.query_params.get("checkin")
+    if checkin:
+        st.session_state["pending_checkin"] = str(checkin).strip()
+        del st.query_params["checkin"]
+        if st.session_state["role"] != "student":
+            st.session_state["role"] = "student"
+            st.rerun()
 
 
 def main() -> None:
@@ -29,7 +36,7 @@ def main() -> None:
 
     apply_theme()
     init_session()
-    _handle_join_link()
+    _handle_deep_links()
 
     match st.session_state["role"]:
         case "teacher":

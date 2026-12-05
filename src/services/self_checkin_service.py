@@ -8,6 +8,7 @@ from src.services.errors import ServiceError
 from src.services.face_encoder import get_encoder
 from src.services.face_quality import cosine
 from src.services.liveness_service import check_challenge, new_challenge
+from src.services.qr_service import verify_token
 from src.utils import config
 from src.utils.timeutil import now_ist
 
@@ -33,8 +34,10 @@ def _require_open_session(session_id: int, current: datetime) -> dict:
     return sess
 
 
-def begin(student_id: int, session_id: int, now: datetime | None = None) -> dict:
-    """Validate eligibility and issue a timed liveness challenge."""
+def begin(
+    student_id: int, session_id: int, token: str, now: datetime | None = None
+) -> dict:
+    """Validate eligibility and rotating QR token, then issue a liveness challenge."""
     current = now or now_ist()
     if _ATTEMPTS.get((student_id, session_id), 0) >= MAX_ATTEMPTS:
         raise ServiceError("Too many tries. Ask your teacher to mark you.")
@@ -45,6 +48,9 @@ def begin(student_id: int, session_id: int, now: datetime | None = None) -> dict
         raise ServiceError("Enroll your face on the Face profile page first.")
 
     sess = _require_open_session(session_id, current)
+    if not verify_token(sess.get("qr_secret", ""), token, current.timestamp()):
+        raise ServiceError("That QR code has expired. Scan the new one on the board.")
+
     enrolled_ids = {s["subject_id"] for s in db.get_student_subjects(student_id)}
     if sess["subject_id"] not in enrolled_ids:
         raise ServiceError("You are not enrolled in this subject.")

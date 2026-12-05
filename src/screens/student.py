@@ -16,6 +16,7 @@ from src.services.enrollment_service import (
 )
 from src.services.errors import ServiceError
 from src.services.face_quality import MAX_PHOTOS, MIN_PHOTOS
+from src.services.qr_service import parse_checkin
 from src.services.self_checkin_service import begin as begin_checkin, submit as submit_checkin
 from src.services.session_service import list_open_for_student
 from src.services.subject_service import leave_subject, list_student_subjects
@@ -278,37 +279,36 @@ def _checkin_page(student_id: int) -> None:
 
     active = st.session_state.get("checkin_state")
     if not active:
+        pending_qr = st.session_state.pop("pending_checkin", None)
+        if pending_qr:
+            parsed = parse_checkin(pending_qr)
+            if not parsed:
+                st.error("Invalid check-in QR link.")
+            else:
+                sess_id, token = parsed
+                try:
+                    challenge = begin_checkin(student_id, sess_id, token)
+                    st.session_state["checkin_state"] = {
+                        "session_id": sess_id,
+                        "challenge": challenge,
+                    }
+                    st.rerun()
+                except ServiceError as exc:
+                    st.error(str(exc))
+
         sessions = list_open_for_student(student_id)
         if not sessions:
             st.caption("No live class sessions open right now.")
             return
 
+        st.info("Scan the QR code on the board to start check-in.")
         for sess in sessions:
             sid = sess["session_id"]
-
-            def _start_action(s=sess, session_id=sid) -> None:
-                if st.button(
-                    "Start check-in",
-                    type="primary",
-                    key=f"ci_start_{session_id}",
-                    use_container_width=True,
-                ):
-                    try:
-                        challenge = begin_checkin(student_id, session_id)
-                        st.session_state["checkin_state"] = {
-                            "session_id": session_id,
-                            "subject_name": s["subject_name"],
-                            "challenge": challenge,
-                        }
-                        st.rerun()
-                    except ServiceError as exc:
-                        st.error(str(exc))
-
             subject_row(
                 name=sess["subject_name"],
                 code=sess["subject_code"],
                 stats=[f"DATE {sess['attendance_date']}"],
-                render_actions=_start_action,
+                badges_html=[chip("OPEN", tone="success")],
                 key=f"ci_sess_row_{sid}",
             )
         return
@@ -373,6 +373,9 @@ def student_screen() -> None:
     if not user:
         _render_auth()
         return
+
+    if st.session_state.get("pending_checkin"):
+        st.session_state["student_page"] = "Check in"
 
     page = sidebar_nav(["My classes", "Check in", "Face profile"], "student_page", user["name"])
 

@@ -4,6 +4,7 @@ _SESSION_DEFAULTS = {
     "role": None,
     "user": None,
     "pending_join_code": None,
+    "pending_checkin": None,
 }
 
 

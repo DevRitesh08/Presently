@@ -3,6 +3,7 @@ import re
 import bcrypt
 
 from src.database import db
+from src.services import throttle
 from src.services.errors import ServiceError
 
 _USERNAME_RE = re.compile(r"^[a-z0-9_.]{3,30}$")
@@ -63,13 +64,18 @@ def register_teacher(
 def login_teacher(username: str, password: str) -> dict:
     """Authenticate a teacher by username and return the user without password_hash."""
     cleaned_username = username.strip().lower()
+    key = ("teacher", cleaned_username or "_")
+    throttle.check_allowed(key)
+
     teacher = db.get_teacher_by_username(cleaned_username) if cleaned_username else None
     try:
         ok = bool(teacher) and verify_password(password, teacher["password_hash"])
     except ServiceError:
         ok = False
     if not ok:
+        throttle.record_failure(key)
         raise ServiceError("Invalid username or password")
+    throttle.reset(key)
     return _clean_user(teacher)
 
 
@@ -95,6 +101,9 @@ def register_student(
 def login_student(roll_no: str, password: str) -> dict:
     """Authenticate a student by roll number and return the user without password_hash."""
     cleaned_roll = roll_no.strip().upper()
+    key = ("student", cleaned_roll or "_")
+    throttle.check_allowed(key)
+
     student = db.get_student_by_roll_no(cleaned_roll) if cleaned_roll else None
     stored_hash = student.get("password_hash") if student else None
     try:
@@ -102,5 +111,7 @@ def login_student(roll_no: str, password: str) -> dict:
     except ServiceError:
         ok = False
     if not ok:
+        throttle.record_failure(key)
         raise ServiceError("Invalid roll number or password")
+    throttle.reset(key)
     return _clean_user(student)

@@ -1,9 +1,11 @@
 import html
+import io
 import json
 from datetime import datetime
 
 import altair as alt
 import pandas as pd
+import segno
 import streamlit as st
 
 from src.components.chip import chip
@@ -23,6 +25,7 @@ from src.services.auth_service import login_teacher, register_teacher
 from src.services.enrollment_service import count_subject_faces
 from src.services.errors import ServiceError
 from src.services.evaluation_service import available_encoders, list_datasets, run_evaluation
+from src.services.qr_service import checkin_link, make_token
 from src.services.records_service import date_detail, list_subject_dates, to_csv
 from src.services.review_service import list_pending, pending_count, resolve
 from src.services.session_service import (
@@ -401,7 +404,25 @@ def _live_session_page(teacher_id: int) -> None:
             st.rerun()
 
     @st.fragment(run_every=5)
-    def _live_checkins() -> None:
+    def _live_panel() -> None:
+        now_ts = now_ist().timestamp()
+        token = make_token(live["qr_secret"], now_ts)
+        link = checkin_link(config.APP_DOMAIN, live["session_id"], token)
+        secs_in_window = 30 - int(now_ts % 30)
+
+        qr = segno.make(link)
+        buf = io.BytesIO()
+        qr.save(buf, kind="png", scale=7, border=2)
+
+        q_col, info_col = st.columns([2, 3], vertical_alignment="center")
+        with q_col:
+            st.image(buf.getvalue(), caption="Scan to check in", use_container_width=True)
+        with info_col:
+            eyebrow(f"QR REFRESH IN {secs_in_window}S")
+            st.progress(secs_in_window / 30.0)
+            st.code(link, language="text")
+
+        st.divider()
         checkins = list_checkins(teacher_id, live["session_id"])
         eyebrow(f"CHECKED IN ({len(checkins)})")
         if not checkins:
@@ -426,7 +447,7 @@ def _live_session_page(teacher_id: int) -> None:
                         unsafe_allow_html=True,
                     )
 
-    _live_checkins()
+    _live_panel()
 
 
 def _review_page(teacher_id: int) -> None:
