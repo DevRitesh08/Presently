@@ -41,3 +41,5 @@ APP_TZ: str = (os.getenv("APP_TZ") or "Asia/Kolkata").strip()
 APP_DOMAIN: str = (os.getenv("APP_DOMAIN") or "http://localhost:8501").strip().rstrip("/")
 ENCODER_BACKEND: str = (os.getenv("ENCODER_BACKEND") or "insightface").strip().lower()
 HIGH_THRESHOLD, LOW_THRESHOLD, MARGIN = _load_thresholds()
+_raw_shortage = _float_env("SHORTAGE_PERCENT", 75.0)
+SHORTAGE_PERCENT: float = _raw_shortage if 0.0 < _raw_shortage < 100.0 else 75.0

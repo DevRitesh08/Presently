@@ -19,6 +19,7 @@ from src.services.face_quality import MAX_PHOTOS, MIN_PHOTOS
 from src.services.qr_service import parse_checkin
 from src.services.self_checkin_service import begin as begin_checkin, submit as submit_checkin
 from src.services.session_service import list_open_for_student
+from src.services.shortage_service import student_notices
 from src.services.subject_service import leave_subject, list_student_subjects
 from src.utils.images import make_thumbnail_bytes, to_rgb_array
 from src.utils.session import login, logout
@@ -97,6 +98,7 @@ def _classes_page(student_id: int) -> None:
         return
 
     confirm_id = st.session_state.get("confirm_leave_subject_id")
+    notices = student_notices(student_id)
     for subj in subjects:
         sid = subj["subject_id"]
         badges = []
@@ -132,6 +134,17 @@ def _classes_page(student_id: int) -> None:
             render_actions=_actions,
             key=f"student_subj_row_{sid}",
         )
+        notice = notices.get(sid)
+        if notice:
+            if notice["status"] == "Shortage":
+                st.warning(
+                    f"You are at {notice['percent']:.0f}%. "
+                    f"Attend the next {notice['needed']} class(es) in a row to reach {notice['limit']}%."
+                )
+            else:
+                st.info(
+                    f"You are at {notice['percent']:.0f}%, close to the {notice['limit']}% minimum."
+                )
 
 
 def _clear_enroll_capture() -> None:

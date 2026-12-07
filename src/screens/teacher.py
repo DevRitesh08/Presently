@@ -14,6 +14,13 @@ from src.components.dialog_share_subject import share_subject_dialog
 from src.components.sidebar_nav import sidebar_nav
 from src.components.stat_strip import stat_strip
 from src.components.subject_row import subject_row
+from src.services.analytics_service import (
+    attendance_trend,
+    confidence_summary,
+    low_attendance,
+    method_split,
+    student_bands,
+)
 from src.services.attendance_service import (
     MAX_FILE_BYTES,
     MAX_PHOTOS,
@@ -34,6 +41,7 @@ from src.services.session_service import (
     list_checkins,
     open_session,
 )
+from src.services.shortage_service import subject_shortage, to_csv as shortage_to_csv
 from src.services.subject_service import list_subject_records, list_teacher_subjects
 from src.utils import config
 from src.utils.annotate import draw_boxes
@@ -558,6 +566,121 @@ def _records_page(teacher_id: int) -> None:
                 )
 
 
+def _analytics_page(teacher_id: int) -> None:
+    page_header("06 / ANALYTICS", "Analytics", "Attendance trends, bands, and match confidence.")
+    subjects = list_teacher_subjects(teacher_id)
+    if not subjects:
+        st.caption("Create a subject first to see analytics.")
+        return
+
+    options = {f"{s['name']} ({s['subject_code']})": s["subject_id"] for s in subjects}
+    label = st.selectbox("Subject", options=list(options.keys()), key="ana_subj_sel")
+    subject_id = options[label]
+
+    trend = attendance_trend(teacher_id, subject_id)
+    bands = student_bands(teacher_id, subject_id)
+    methods = method_split(teacher_id, subject_id)
+    conf = confidence_summary(teacher_id, subject_id)
+    low = low_attendance(teacher_id, subject_id)
+
+    avg_pct = (
+        f"{round(sum(t['percent'] for t in trend) / len(trend), 1):.1f}%"
+        if trend
+        else "0%"
+    )
+    avg_conf = f"{conf['mean']:.2f}" if conf["mean"] is not None else "--"
+    stat_strip(
+        [
+            ("Classes held", len(trend)),
+            ("Avg attendance", avg_pct),
+            ("Below 75%", len(low)),
+            ("Avg confidence", avg_conf),
+        ]
+    )
+    st.divider()
+
+    if not trend:
+        st.caption("No attendance recorded for this subject yet.")
+        return
+
+    eyebrow("ATTENDANCE TREND")
+    trend_df = pd.DataFrame(trend)
+    st.line_chart(trend_df.set_index("date")["percent"], use_container_width=True)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        eyebrow("STUDENT BANDS")
+        band_df = pd.DataFrame(
+            {
+                "Band": ["Below 60", "60 to 75", "75 to 90", "90 and up"],
+                "Students": [
+                    bands["below_60"],
+                    bands["60_to_75"],
+                    bands["75_to_90"],
+                    bands["90_and_up"],
+                ],
+            }
+        )
+        st.bar_chart(band_df.set_index("Band")["Students"], use_container_width=True)
+    with c2:
+        eyebrow("MARKING METHODS")
+        method_rows = [{"Method": k, "Rows": v} for k, v in methods.items()]
+        st.dataframe(method_rows, use_container_width=True, hide_index=True)
+
+
+def _shortage_page(teacher_id: int) -> None:
+    page_header("07 / SHORTAGE", "Shortage alerts", "Track students against the 75% requirement.")
+    subjects = list_teacher_subjects(teacher_id)
+    if not subjects:
+        st.caption("Create a subject first to check shortage alerts.")
+        return
+
+    options = {f"{s['name']} ({s['subject_code']})": s for s in subjects}
+    label = st.selectbox("Subject", options=list(options.keys()), key="short_subj_sel")
+    subj = options[label]
+    rows = subject_shortage(teacher_id, subj["subject_id"])
+
+    in_shortage = sum(1 for r in rows if r["status"] == "Shortage")
+    on_watch = sum(1 for r in rows if r["status"] == "Watch")
+    stat_strip([("Students", len(rows)), ("In shortage", in_shortage), ("On watch", on_watch)])
+    st.divider()
+
+    if not rows:
+        st.caption("No students enrolled in this subject yet.")
+        return
+
+    st.download_button(
+        "Download CSV",
+        data=shortage_to_csv(rows),
+        file_name=f"{subj['subject_code']}_shortage.csv",
+        mime="text/csv",
+        key="short_csv_btn",
+    )
+
+    tone_map = {"OK": "success", "Watch": "neutral", "Shortage": "danger"}
+    for r in rows:
+        sid = r["student_id"]
+        with st.container(border=True, key=f"short_row_{sid}"):
+            c1, c2, c3 = st.columns([3, 3, 2], vertical_alignment="center")
+            with c1:
+                st.markdown(
+                    f'<div style="font-weight: 500;">{html.escape(r["name"])}</div>'
+                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(r["roll_no"])}</div>',
+                    unsafe_allow_html=True,
+                )
+            with c2:
+                st.caption(f"{r['attended']} / {r['total']} ({r['percent']:.1f}%)")
+                st.progress(max(0.0, min(1.0, r["percent"] / 100.0)))
+            with c3:
+                badge = chip(r["status"], tone=tone_map[r["status"]])
+                extra = (
+                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.74rem; color: {TOKENS["muted"]}; margin-top: 0.3rem;">Needs {r["needed"]} more</div>'
+                    if r["needed"] > 0
+                    else ""
+                )
+                st.markdown(badge + extra, unsafe_allow_html=True)
+
+
 def _evaluation_page() -> None:
     page_header(
         "08 / EVALUATION",
@@ -727,7 +850,16 @@ def teacher_screen() -> None:
     tid = user["teacher_id"]
     pending = pending_count(tid)
     page = sidebar_nav(
-        ["Subjects", "Take attendance", "Live session", "Review", "Records", "Evaluation"],
+        [
+            "Subjects",
+            "Take attendance",
+            "Live session",
+            "Review",
+            "Records",
+            "Analytics",
+            "Shortage",
+            "Evaluation",
+        ],
         "teacher_page",
         user["name"],
         badge_counts={"Review": pending},
@@ -742,5 +874,9 @@ def teacher_screen() -> None:
         _review_page(tid)
     elif page == "Records":
         _records_page(tid)
+    elif page == "Analytics":
+        _analytics_page(tid)
+    elif page == "Shortage":
+        _shortage_page(tid)
     else:
         _evaluation_page()
