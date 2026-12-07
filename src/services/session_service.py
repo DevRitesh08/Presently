@@ -20,7 +20,8 @@ def open_session(
     require_teacher_subject(teacher_id, subject_id)
     if not (MIN_SESSION_MINUTES <= minutes <= MAX_SESSION_MINUTES):
         raise ServiceError(
-            f"Session duration must be between {MIN_SESSION_MINUTES} and {MAX_SESSION_MINUTES} minutes"
+            f"Session duration must be between {MIN_SESSION_MINUTES} and "
+            f"{MAX_SESSION_MINUTES} minutes"
         )
 
     current = now or now_ist()

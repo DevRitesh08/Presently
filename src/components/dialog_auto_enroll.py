@@ -28,7 +28,9 @@ def auto_enroll_dialog(student_id: int, join_code: str) -> None:
             _clear_pending_join()
             st.rerun()
     with col2:
-        if st.button("Yes, join", type="primary", use_container_width=True, key="auto_enroll_yes_btn"):
+        if st.button(
+            "Yes, join", type="primary", use_container_width=True, key="auto_enroll_yes_btn"
+        ):
             try:
                 join_by_code(student_id, join_code)
                 st.toast(f"Joined {subj['name']}")

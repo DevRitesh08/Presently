@@ -10,7 +10,9 @@ def create_subject_dialog(teacher_id: int) -> None:
     with st.form("create_subject_form"):
         subject_code = st.text_input("Subject code", placeholder="CS101")
         name = st.text_input("Subject name", placeholder="Introduction to Computer Science")
-        submitted = st.form_submit_button("Create subject", type="primary", use_container_width=True)
+        submitted = st.form_submit_button(
+            "Create subject", type="primary", use_container_width=True
+        )
 
     if submitted:
         try:

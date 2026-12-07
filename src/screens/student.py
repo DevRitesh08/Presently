@@ -21,7 +21,8 @@ from src.services.errors import ServiceError
 from src.services.face_quality import MAX_PHOTOS, MIN_PHOTOS
 from src.services.privacy_service import export_my_data
 from src.services.qr_service import parse_checkin
-from src.services.self_checkin_service import begin as begin_checkin, submit as submit_checkin
+from src.services.self_checkin_service import begin as begin_checkin
+from src.services.self_checkin_service import submit as submit_checkin
 from src.services.session_service import list_open_for_student
 from src.services.shortage_service import student_notices
 from src.services.subject_service import leave_subject, list_student_subjects
@@ -117,7 +118,9 @@ def _classes_page(student_id: int) -> None:
             if confirm_id == subject_id:
                 c1, c2 = st.columns(2)
                 with c1:
-                    if st.button("Confirm", key=f"leave_yes_{subject_id}", use_container_width=True):
+                    if st.button(
+                        "Confirm", key=f"leave_yes_{subject_id}", use_container_width=True
+                    ):
                         leave_subject(student_id, subject_id)
                         st.session_state.pop("confirm_leave_subject_id", None)
                         st.toast(f"Left {subject_name}")
@@ -144,8 +147,8 @@ def _classes_page(student_id: int) -> None:
         if notice:
             if notice["status"] == "Shortage":
                 st.warning(
-                    f"You are at {notice['percent']:.0f}%. "
-                    f"Attend the next {notice['needed']} class(es) in a row to reach {notice['limit']}%."
+                    f"You are at {notice['percent']:.0f}%. Attend the next "
+                    f"{notice['needed']} class(es) in a row to reach {notice['limit']}%."
                 )
             else:
                 st.info(
@@ -282,13 +285,19 @@ def _clear_checkin_state() -> None:
 
 
 def _checkin_page(student_id: int) -> None:
-    page_header("02 / CHECK IN", "Self check-in", "Verify your face and complete the liveness check.")
+    page_header(
+        "02 / CHECK IN",
+        "Self check-in",
+        "Verify your face and complete the liveness check.",
+    )
 
     last_result = st.session_state.get("checkin_result")
     if last_result:
         st.markdown(
             chip("Checked in", tone="success")
-            + f' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.85rem; color: {TOKENS["muted"]}; margin-left: 0.5rem;">CONF {last_result["confidence"]:.2f}</span>',
+            + ' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.85rem; '
+            + f'color: {TOKENS["muted"]}; margin-left: 0.5rem;">'
+            + f'CONF {last_result["confidence"]:.2f}</span>',
             unsafe_allow_html=True,
         )
         if st.button("Done", key="ci_done_btn"):
@@ -334,7 +343,9 @@ def _checkin_page(student_id: int) -> None:
 
     challenge = active["challenge"]
     step = st.session_state.get("checkin_step", 0)
-    instruction = "TURN YOUR HEAD LEFT" if challenge["kind"] == "turn_left" else "TURN YOUR HEAD RIGHT"
+    instruction = (
+        "TURN YOUR HEAD LEFT" if challenge["kind"] == "turn_left" else "TURN YOUR HEAD RIGHT"
+    )
 
     eyebrow("STEP 1 / 3 · NEUTRAL PHOTO")
     neutral_file = st.camera_input(
@@ -344,7 +355,8 @@ def _checkin_page(student_id: int) -> None:
     st.divider()
     eyebrow("STEP 2 / 3 · LIVENESS ACTION (60 SECONDS)")
     st.markdown(
-        f'<h2 style="font-weight: 300; letter-spacing: -0.02em; margin: 0.25rem 0 0.5rem 0;">{instruction}</h2>',
+        '<h2 style="font-weight: 300; letter-spacing: -0.02em; '
+        f'margin: 0.25rem 0 0.5rem 0;">{instruction}</h2>',
         unsafe_allow_html=True,
     )
     st.caption("Complete within 60 seconds of starting check-in.")
@@ -388,9 +400,15 @@ def _checkin_page(student_id: int) -> None:
 
 def _privacy_page(user: dict) -> None:
     student_id = user["student_id"]
-    page_header("04 / PRIVACY", "Privacy and data", "See what Presently keeps and control your data.")
+    page_header(
+        "04 / PRIVACY",
+        "Privacy and data",
+        "See what Presently keeps and control your data.",
+    )
     status = get_enrollment_status(student_id)
-    consent_label = str(status["consent_at"])[:19].replace("T", " ") if status["consent_at"] else "Not given"
+    consent_label = (
+        str(status["consent_at"])[:19].replace("T", " ") if status["consent_at"] else "Not given"
+    )
     face_label = "Enrolled" if status["enrolled"] else "Not enrolled"
 
     stat_strip([("Consent", consent_label), ("Face profile", face_label)])

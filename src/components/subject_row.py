@@ -23,14 +23,16 @@ def subject_row(
             safe_name = html.escape(name)
             badges = " ".join([chip(code)] + (badges_html or []))
             st.markdown(
-                f'<div style="font-size: 1.05rem; font-weight: 500; color: {TOKENS["text"]}; margin-bottom: 0.35rem;">{safe_name}</div>'
+                f'<div style="font-size: 1.05rem; font-weight: 500; color: {TOKENS["text"]}; '
+                f'margin-bottom: 0.35rem;">{safe_name}</div>'
                 f"<div>{badges}</div>",
                 unsafe_allow_html=True,
             )
         with mid:
             stat_items = [stats] if isinstance(stats, str) else list(stats)
             lines = "".join(
-                f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(s)}</div>'
+                f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; '
+                f'color: {TOKENS["muted"]};">{html.escape(s)}</div>'
                 for s in stat_items
                 if s
             )

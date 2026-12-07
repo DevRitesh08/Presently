@@ -2,7 +2,6 @@ import io
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 from PIL import Image
 

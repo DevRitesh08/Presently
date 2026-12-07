@@ -41,7 +41,8 @@ from src.services.session_service import (
     list_checkins,
     open_session,
 )
-from src.services.shortage_service import subject_shortage, to_csv as shortage_to_csv
+from src.services.shortage_service import subject_shortage
+from src.services.shortage_service import to_csv as shortage_to_csv
 from src.services.subject_service import list_subject_records, list_teacher_subjects
 from src.utils import config
 from src.utils.annotate import draw_boxes
@@ -218,7 +219,9 @@ def _render_attn_results(teacher_id: int, run: dict) -> None:
             with c1:
                 st.markdown(
                     f'<div style="font-weight: 500;">{html.escape(row["name"])}</div>'
-                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(row["roll_no"])}</div>',
+                    '<div style="font-family: \'JetBrains Mono\', monospace; '
+                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'{html.escape(row["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
             with c2:
@@ -227,7 +230,9 @@ def _render_attn_results(teacher_id: int, run: dict) -> None:
                     badges.append(chip("No face enrolled", tone="neutral"))
                 st.markdown(
                     " ".join(badges)
-                    + f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.75rem; color: {TOKENS["muted"]}; margin-top: 0.25rem;">CONF {conf_text}</div>',
+                    + '<div style="font-family: \'JetBrains Mono\', monospace; '
+                    f'font-size: 0.75rem; color: {TOKENS["muted"]}; margin-top: 0.25rem;">'
+                    f'CONF {conf_text}</div>',
                     unsafe_allow_html=True,
                 )
             with c3:
@@ -241,7 +246,9 @@ def _render_attn_results(teacher_id: int, run: dict) -> None:
 
     c_save, c_discard = st.columns(2)
     with c_save:
-        if st.button("Save attendance", type="primary", use_container_width=True, key="attn_save_btn"):
+        if st.button(
+            "Save attendance", type="primary", use_container_width=True, key="attn_save_btn"
+        ):
             try:
                 saved = save_attendance(
                     teacher_id, run["subject_id"], run["attendance_date"], updated_rows
@@ -250,7 +257,8 @@ def _render_attn_results(teacher_id: int, run: dict) -> None:
                     st.session_state.pop(f"attn_override_{row['student_id']}", None)
                 _clear_attn_run()
                 st.toast(
-                    f"Saved: {saved['present']} present, {saved['pending_review']} review, {saved['absent']} absent"
+                    f"Saved: {saved['present']} present, "
+                    f"{saved['pending_review']} review, {saved['absent']} absent"
                 )
                 st.rerun()
             except ServiceError as exc:
@@ -264,7 +272,11 @@ def _render_attn_results(teacher_id: int, run: dict) -> None:
 
 
 def _take_attendance_page(teacher_id: int) -> None:
-    page_header("02 / TAKE ATTENDANCE", "Take attendance", "Match classroom photos against enrolled faces.")
+    page_header(
+        "02 / TAKE ATTENDANCE",
+        "Take attendance",
+        "Match classroom photos against enrolled faces.",
+    )
     subjects = list_teacher_subjects(teacher_id)
     if not subjects:
         st.caption("Create a subject first before taking attendance.")
@@ -377,7 +389,9 @@ def _live_session_page(teacher_id: int) -> None:
     with c1:
         selected_label = st.selectbox("Subject", options=list(options.keys()), key="live_subj_sel")
     with c2:
-        minutes = st.number_input("Minutes open", min_value=1, max_value=60, value=10, key="live_mins")
+        minutes = st.number_input(
+            "Minutes open", min_value=1, max_value=60, value=10, key="live_mins"
+        )
     with c3:
         if st.button("Open session", type="primary", use_container_width=True, key="live_open_btn"):
             try:
@@ -402,7 +416,9 @@ def _live_session_page(teacher_id: int) -> None:
     with head_left:
         st.markdown(
             chip("OPEN", tone="success")
-            + f' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.85rem; color: {TOKENS["muted"]}; margin-left: 0.5rem;">TIME LEFT {mins_left:02d}:{secs_left:02d}</span>',
+            + ' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.85rem; '
+            + f'color: {TOKENS["muted"]}; margin-left: 0.5rem;">'
+            + f'TIME LEFT {mins_left:02d}:{secs_left:02d}</span>',
             unsafe_allow_html=True,
         )
     with head_right:
@@ -444,14 +460,18 @@ def _live_session_page(teacher_id: int) -> None:
                 with r1:
                     st.markdown(
                         f'<div style="font-weight: 500;">{html.escape(row["name"])}</div>'
-                        f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(row["roll_no"])}</div>',
+                        '<div style="font-family: \'JetBrains Mono\', monospace; '
+                        f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                        f'{html.escape(row["roll_no"])}</div>',
                         unsafe_allow_html=True,
                     )
                 with r2:
                     st.markdown(chip("Checked in", tone="success"), unsafe_allow_html=True)
                 with r3:
                     st.markdown(
-                        f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(marked)} · {conf}</div>',
+                        '<div style="font-family: \'JetBrains Mono\', monospace; '
+                        f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                        f'{html.escape(marked)} · {conf}</div>',
                         unsafe_allow_html=True,
                     )
 
@@ -482,13 +502,17 @@ def _review_page(teacher_id: int) -> None:
             with c1:
                 st.markdown(
                     f'<div style="font-weight: 500;">{html.escape(item["student_name"])}</div>'
-                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(item["roll_no"])}</div>',
+                    '<div style="font-family: \'JetBrains Mono\', monospace; '
+                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'{html.escape(item["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
             with c2:
                 st.markdown(
                     chip("Pending review", tone="neutral")
-                    + f' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]}; margin-left: 0.4rem;">{conf_text}</span>',
+                    + ' <span style="font-family: \'JetBrains Mono\', monospace; '
+                    + f'font-size: 0.78rem; color: {TOKENS["muted"]}; '
+                    + f'margin-left: 0.4rem;">{conf_text}</span>',
                     unsafe_allow_html=True,
                 )
             with c3:
@@ -554,14 +578,18 @@ def _records_page(teacher_id: int) -> None:
             with c1:
                 st.markdown(
                     f'<div style="font-weight: 500;">{html.escape(entry["name"])}</div>'
-                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(entry["roll_no"])}</div>',
+                    '<div style="font-family: \'JetBrains Mono\', monospace; '
+                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'{html.escape(entry["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
             with c2:
                 st.markdown(chip(label_text, tone=tone), unsafe_allow_html=True)
             with c3:
                 st.markdown(
-                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(entry["method"].upper())} · {conf}</div>',
+                    '<div style="font-family: \'JetBrains Mono\', monospace; '
+                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'{html.escape(entry["method"].upper())} · {conf}</div>',
                     unsafe_allow_html=True,
                 )
 
@@ -665,7 +693,9 @@ def _shortage_page(teacher_id: int) -> None:
             with c1:
                 st.markdown(
                     f'<div style="font-weight: 500;">{html.escape(r["name"])}</div>'
-                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.78rem; color: {TOKENS["muted"]};">{html.escape(r["roll_no"])}</div>',
+                    '<div style="font-family: \'JetBrains Mono\', monospace; '
+                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'{html.escape(r["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
             with c2:
@@ -674,7 +704,9 @@ def _shortage_page(teacher_id: int) -> None:
             with c3:
                 badge = chip(r["status"], tone=tone_map[r["status"]])
                 extra = (
-                    f'<div style="font-family: \'JetBrains Mono\', monospace; font-size: 0.74rem; color: {TOKENS["muted"]}; margin-top: 0.3rem;">Needs {r["needed"]} more</div>'
+                    '<div style="font-family: \'JetBrains Mono\', monospace; '
+                    f'font-size: 0.74rem; color: {TOKENS["muted"]}; margin-top: 0.3rem;">'
+                    f'Needs {r["needed"]} more</div>'
                     if r["needed"] > 0
                     else ""
                 )
@@ -708,7 +740,9 @@ def _evaluation_page() -> None:
     with c2:
         enc_name = st.selectbox("Encoder", options=encoders, key="eval_enc_sel")
     with c3:
-        if st.button("Run evaluation", type="primary", use_container_width=True, key="eval_run_btn"):
+        if st.button(
+            "Run evaluation", type="primary", use_container_width=True, key="eval_run_btn"
+        ):
             try:
                 with st.spinner("Running evaluation..."):
                     st.session_state["eval_result"] = run_evaluation(ds_name, enc_name)

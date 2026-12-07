@@ -12,7 +12,6 @@ from src.services import (
     attendance_service,
     auth_service,
     consent_service,
-    evaluation_service,
     liveness_service,
     privacy_service,
     qr_service,
@@ -24,7 +23,6 @@ from src.services import (
 from src.services.errors import ServiceError
 from src.services.face_encoder.base import DetectedFace
 from src.services.face_encoder.fake_encoder import FakeEncoder, make_unit_vector
-from src.utils import timeutil
 
 
 def test_sessions_qr_liveness_and_self_checkin(monkeypatch, fake_db):

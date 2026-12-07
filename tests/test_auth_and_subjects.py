@@ -20,7 +20,9 @@ def test_password_bounds_and_verify():
 
 
 def test_teacher_and_student_auth_and_no_secret_leak():
-    teacher = auth_service.register_teacher(" Prof_Rao ", "Dr. Rao", "pass12345", "pass12345", rounds=4)
+    teacher = auth_service.register_teacher(
+        " Prof_Rao ", "Dr. Rao", "pass12345", "pass12345", rounds=4
+    )
     assert teacher["username"] == "prof_rao"
     assert "password_hash" not in teacher
 
@@ -33,7 +35,9 @@ def test_teacher_and_student_auth_and_no_secret_leak():
     with pytest.raises(ServiceError, match="Invalid username or password"):
         auth_service.login_teacher("prof_rao", "wrongpass")
 
-    student = auth_service.register_student(" cs2026-01 ", "Asha", "pass12345", "pass12345", rounds=4)
+    student = auth_service.register_student(
+        " cs2026-01 ", "Asha", "pass12345", "pass12345", rounds=4
+    )
     assert student["roll_no"] == "CS2026-01"
     assert "password_hash" not in student
     assert "face_embedding" not in student

@@ -31,7 +31,8 @@ def sidebar_nav(
                 letter-spacing: -0.02em;
                 color: {TOKENS["text"]};
                 margin-bottom: 1.25rem;
-            ">Presently <span style="font-size: 0.75rem; color: {TOKENS["muted"]}; vertical-align: super;">(c)</span></div>
+            ">Presently <span style="font-size: 0.75rem; color: {TOKENS["muted"]};
+                vertical-align: super;">(c)</span></div>
             """,
             unsafe_allow_html=True,
         )
@@ -49,7 +50,8 @@ def sidebar_nav(
         st.divider()
         safe_name = html.escape(user_name)
         st.markdown(
-            f'<div style="font-size: 0.85rem; color: {TOKENS["muted"]}; margin-bottom: 0.6rem;">{safe_name}</div>',
+            f'<div style="font-size: 0.85rem; color: {TOKENS["muted"]}; '
+            f'margin-bottom: 0.6rem;">{safe_name}</div>',
             unsafe_allow_html=True,
         )
         if st.button("Log out", use_container_width=True, key=f"{state_key}_logout_btn"):

@@ -228,7 +228,8 @@ def sidebar_shell(logout_key: str) -> bool:
                 letter-spacing: -0.02em;
                 color: {TOKENS["text"]};
                 margin-bottom: 1.5rem;
-            ">Presently <span style="font-size: 0.75rem; color: {TOKENS["muted"]}; vertical-align: super;">(c)</span></div>
+            ">Presently <span style="font-size: 0.75rem; color: {TOKENS["muted"]};
+                vertical-align: super;">(c)</span></div>
             """,
             unsafe_allow_html=True,
         )

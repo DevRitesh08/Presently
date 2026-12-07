@@ -1,5 +1,5 @@
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import pytest
@@ -133,7 +133,9 @@ def test_face_match_rules_and_tiebreaks():
             DetectedFace((0, 0, 50, 50), 0.9, mid),
         ],
     ]
-    results = face_match.match_faces(faces, cands, high_threshold=0.50, low_threshold=0.35, margin=0.05)
+    results = face_match.match_faces(
+        faces, cands, high_threshold=0.50, low_threshold=0.35, margin=0.05
+    )
     by_pair = {(r.photo_index, r.face_index): r for r in results}
     assert by_pair[(0, 0)].student_id == 1 and by_pair[(0, 0)].status == "present"
     assert by_pair[(0, 1)].status == "unknown"

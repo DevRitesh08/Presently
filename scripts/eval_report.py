@@ -24,7 +24,10 @@ def build_evaluation_markdown(result: dict) -> str:
             f"- Images: {stats['images_used']} used / {stats['images_total']} total "
             f"({stats['images_skipped']} skipped)"
         ),
-        f"- Pairs evaluated: {result['genuine_pairs']} genuine, {result['impostor_pairs']} impostor",
+        (
+            f"- Pairs evaluated: {result['genuine_pairs']} genuine, "
+            f"{result['impostor_pairs']} impostor"
+        ),
         "",
         "## Summary metrics",
         "",
