@@ -53,7 +53,8 @@ def _render_auth() -> None:
             try:
                 user = login_student(roll_no, password)
                 login("student", user)
-                st.toast("Signed in")
+                if not st.session_state.get("pending_join_code"):
+                    st.toast("Signed in")
                 st.rerun()
             except ServiceError as exc:
                 st.error(str(exc))
@@ -75,7 +76,8 @@ def _render_auth() -> None:
             try:
                 user = register_student(roll_no, name, password, confirm)
                 login("student", user)
-                st.toast("Account created")
+                if not st.session_state.get("pending_join_code"):
+                    st.toast("Account created")
                 st.rerun()
             except ServiceError as exc:
                 st.error(str(exc))
