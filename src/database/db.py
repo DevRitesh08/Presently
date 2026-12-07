@@ -92,6 +92,25 @@ def get_student_by_roll_no(roll_no: str) -> dict | None:
     return rows[0] if rows else None
 
 
+def get_student_with_password(student_id: int) -> dict | None:
+    """Fetch a student record including password_hash for re-authentication checks."""
+    rows = (
+        get_supabase()
+        .table("students")
+        .select("student_id, roll_no, name, password_hash, consent_at")
+        .eq("student_id", student_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None
+
+
+def delete_student(student_id: int) -> None:
+    """Delete a student record (enrollments and attendance cascade in Postgres)."""
+    get_supabase().table("students").delete().eq("student_id", student_id).execute()
+
+
 def create_subject(
     subject_code: str, name: str, join_code: str, teacher_id: int
 ) -> dict:

@@ -1,7 +1,10 @@
+import json
+
 import streamlit as st
 
 from src.components.chip import chip
 from src.components.dialog_auto_enroll import auto_enroll_dialog
+from src.components.dialog_delete_account import delete_account_dialog
 from src.components.dialog_delete_face import delete_face_dialog
 from src.components.dialog_enroll import enroll_dialog
 from src.components.sidebar_nav import sidebar_nav
@@ -16,6 +19,7 @@ from src.services.enrollment_service import (
 )
 from src.services.errors import ServiceError
 from src.services.face_quality import MAX_PHOTOS, MIN_PHOTOS
+from src.services.privacy_service import export_my_data
 from src.services.qr_service import parse_checkin
 from src.services.self_checkin_service import begin as begin_checkin, submit as submit_checkin
 from src.services.session_service import list_open_for_student
@@ -380,6 +384,45 @@ def _checkin_page(student_id: int) -> None:
             st.rerun()
 
 
+def _privacy_page(user: dict) -> None:
+    student_id = user["student_id"]
+    page_header("04 / PRIVACY", "Privacy and data", "See what Presently keeps and control your data.")
+    status = get_enrollment_status(student_id)
+    consent_label = str(status["consent_at"])[:19].replace("T", " ") if status["consent_at"] else "Not given"
+    face_label = "Enrolled" if status["enrolled"] else "Not enrolled"
+
+    stat_strip([("Consent", consent_label), ("Face profile", face_label)])
+    st.divider()
+
+    with st.container(border=True):
+        st.write("What Presently stores:")
+        st.markdown(
+            "- Account details (roll number, name, and salted bcrypt password hash)\n"
+            "- One 512-number face template (only after you give consent)\n"
+            "- Subject enrollments and attendance records (date, status, method)\n\n"
+            "Raw camera photos are processed in memory and never saved to disk or the database."
+        )
+
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        data_json = json.dumps(export_my_data(student_id), indent=2)
+        st.download_button(
+            "Download my data",
+            data=data_json,
+            file_name=f"presently_{user['roll_no']}_data.json",
+            mime="application/json",
+            use_container_width=True,
+            key="priv_download_btn",
+        )
+    with c2:
+        if st.button("Manage face data", use_container_width=True, key="priv_face_link_btn"):
+            st.session_state["student_page"] = "Face profile"
+            st.rerun()
+    with c3:
+        if st.button("Delete my account", use_container_width=True, key="priv_delete_acct_btn"):
+            delete_account_dialog(student_id)
+
+
 def student_screen() -> None:
     """Render student auth when logged out, or the student dashboard when signed in."""
     user = st.session_state.get("user")
@@ -390,7 +433,11 @@ def student_screen() -> None:
     if st.session_state.get("pending_checkin"):
         st.session_state["student_page"] = "Check in"
 
-    page = sidebar_nav(["My classes", "Check in", "Face profile"], "student_page", user["name"])
+    page = sidebar_nav(
+        ["My classes", "Check in", "Face profile", "Privacy"],
+        "student_page",
+        user["name"],
+    )
 
     pending_code = st.session_state.get("pending_join_code")
     if pending_code:
@@ -400,5 +447,7 @@ def student_screen() -> None:
         _checkin_page(user["student_id"])
     elif page == "Face profile":
         _face_profile_page(user["student_id"])
+    elif page == "Privacy":
+        _privacy_page(user)
     else:
         _classes_page(user["student_id"])
