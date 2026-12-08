@@ -4,11 +4,50 @@ A face-recognition attendance app built with Streamlit and Supabase.
 
 ## Problem
 
-Taking manual roll-call in class eats up lecture time, and paper sheets make proxy attendance easy to get away with. Presently replaces roll-call with face checks so teachers and students can keep accurate attendance logs.
+Taking manual roll-call in class eats up lecture time, and paper sign-in sheets make proxy attendance easy to fake. Presently replaces paper roll-call with classroom photo matching and live QR self check-ins backed by Postgres and pgvector.
+
+## Screenshots
+
+- Teacher dashboard and subject roster: `docs/screenshots/teacher_dashboard.png` (placeholder)
+- Classroom group photo attendance: `docs/screenshots/take_attendance.png` (placeholder)
+- Live session QR and student liveness check-in: `docs/screenshots/live_checkin.png` (placeholder)
+- Student classes and shortage notices: `docs/screenshots/student_dashboard.png` (placeholder)
+
+## Features
+
+**For teachers**
+- Create subjects with auto-generated 6-character join codes and shareable QR links (`?join-code=`).
+- Take attendance from 1 to 6 classroom photos with annotated bounding boxes and instant status overrides.
+- Open timed live self check-in sessions (1 to 60 minutes) with 30-second rotating QR codes and auto-refreshing check-in lists.
+- Resolve uncertain matches in the `Review` queue (`pending_review` -> `present` or `absent`).
+- View `Records`, download per-date CSV sheets, inspect `Analytics` charts, check the `Shortage` list (below 75%), and run threshold experiments in `Evaluation`.
+
+**For students**
+- Join and leave subjects by code or QR link and track per-subject attendance percentages.
+- See shortage warnings and exact classes-needed counts when below the 75% cutoff.
+- Complete explicit biometric consent and 3-to-5 photo camera face enrollment (kept as one 512-d unit vector; re-enroll or delete anytime).
+- Check in live during class via QR link plus a 60-second left/right head-turn liveness challenge.
+- Download all personal account, enrollment, and attendance records as JSON, or permanently delete the account from `Privacy`.
+
+## How Face Matching and Evaluation Work
+
+Presently uses `InsightFace` (`buffalo_l`) to detect faces at `1280x1280` and encode each aligned face into a unit-length 512-number vector (`src/services/face_encoder/insightface_encoder.py`). During enrollment, 3 to 5 camera frames are checked for single-face framing, detection confidence, minimum width, Laplacian sharpness, and cross-photo similarity before averaging them into one normalized template in `students.face_embedding`. Raw photos stay in memory and are never written to disk or the database.
+
+During attendance (`src/services/face_match.py`), each detected face larger than `MIN_FACE_WIDTH` (`40` px) is compared against enrolled class members by cosine similarity:
+- `>= HIGH_THRESHOLD` (`0.50`) and at least `MARGIN` (`0.05`) above the runner-up marks `present`.
+- Between `LOW_THRESHOLD` (`0.35`) and `0.50`, or closer than `0.05` to the runner-up, routes the student to `pending_review`.
+- Below `0.35` stays unmatched.
+
+The `Evaluation` page and `scripts/eval_report.py` measure FAR (false accept rate), FRR (false reject rate), EER (equal error rate), and rank-1 identification accuracy on labeled folders (`data/eval/<dataset>/<person_id>/*.jpg`) so teachers can tune `.env` thresholds on their own lighting conditions. Metrics depend on the evaluation dataset: clean mugshots score higher than wide-angle classroom photos.
+
+| Encoder | Vector Dim | EER | ID Accuracy (0.50) | Notes |
+|---|---|---|---|---|
+| `insightface` | 512 | Run locally to measure | Run locally to measure | Default app encoder (`buffalo_l` on CPU) |
+| `dlib` | 128 | Run locally to measure | Run locally to measure | Optional offline comparison via `requirements-extra.txt` |
 
 ## Setup
 
-Create a virtual environment, install dependencies, and set up `.env`:
+Create a virtual environment, install dependencies, and prepare `.env`:
 
 ```bash
 python -m venv .venv
@@ -17,82 +56,93 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-1. Open the Supabase SQL Editor and run `sql/schema.sql`.
-2. Add your `SUPABASE_URL` and `SUPABASE_KEY` (`service_role` key) to `.env`.
-3. Never commit `.env` or expose the `service_role` key in client code.
+On macOS or Linux, activate with `source .venv/bin/activate` and use `cp .env.example .env`.
 
-## Run locally
+### Supabase database setup
+
+**Fresh database:** open the Supabase SQL Editor and run [sql/schema.sql](sql/schema.sql).
+
+**Existing database upgrade:** run the migrations you have not applied yet, in order:
+1. [sql/migrations/002_student_password.sql](sql/migrations/002_student_password.sql)
+2. [sql/migrations/003_attendance_method.sql](sql/migrations/003_attendance_method.sql)
+3. [sql/migrations/004_sessions_and_liveness.sql](sql/migrations/004_sessions_and_liveness.sql)
+4. [sql/migrations/005_student_cascade.sql](sql/migrations/005_student_cascade.sql)
+
+Put your `SUPABASE_URL` and `SUPABASE_KEY` (`service_role` key) into `.env`. Never commit `.env` or `.streamlit/secrets.toml`.
+
+## Run Locally
 
 ```bash
 streamlit run app.py
 ```
 
-Set `ENCODER_BACKEND=insightface` in `.env` (default). On the first face enrollment, InsightFace downloads the `buffalo_l` model weights (about 300 MB) to your local user cache outside this repo. Note that InsightFace pretrained models are for non-commercial research use only.
+By default, `ENCODER_BACKEND=insightface` downloads the `buffalo_l` model weights (around 300 MB) to your user cache outside the repository on first use. InsightFace pretrained weights are licensed for non-commercial research use only.
 
-## Face enrollment and privacy
+To calibrate left/right webcam yaw direction for self check-in liveness:
 
-- Before a student can open the camera, they must give explicit consent (`consent_at` timestamp).
-- Enrollment takes 3 to 5 camera photos, checks detection confidence, face size, sharpness, and cross-photo consistency, then averages them into one 512-d unit vector stored in `students.face_embedding`.
-- Raw camera photos are never written to disk or saved in the database.
-- Students can re-enroll or delete their face template and consent record at any time from `Face profile`.
+```bash
+python scripts/check_yaw.py neutral.jpg turned.jpg
+```
 
-## Taking attendance
+To generate an evaluation Markdown report on a local dataset under `data/eval/`:
 
-1. Open `Take attendance`, choose a subject and date (defaults to today in IST), and add 1 to 6 photos via upload or camera.
-2. Presently detects faces at 1280x1280 and compares each face to enrolled students using cosine similarity (`src/services/face_match.py`):
-   - `0.50` or above with a `0.05` gap over the next best student marks `present`.
-   - `0.35` to `0.50` (or closer than `0.05`) marks `pending_review` for the Review queue.
-   - Below `0.35` is treated as unmatched.
-3. For group photos, shoot in even lighting so faces are at least about 40 px wide; two shots from the left and right sides of the room help cover wide classrooms.
-4. Classroom photos stay in memory during analysis and are discarded on save, discard, or logout.
-5. If upgrading an existing Supabase database, run `sql/migrations/003_attendance_method.sql` in the SQL Editor.
+```bash
+python scripts/eval_report.py --dataset <name> --encoder insightface
+```
 
-## Live sessions and liveness check
+## Tests and CI
 
-1. Teachers open a timed window (`1` to `60` minutes) from `Live session`. Checked-in students appear automatically every 5 seconds.
-2. Students open `Check in`, take a neutral front-facing photo, then take a second photo turning their head left or right within 60 seconds.
-3. Liveness scope: the head-turn challenge stops holding up a static photo to the camera, because a flat print cannot turn on cue. It does not defend against video replay or 3D masks.
-4. To calibrate left/right yaw sign for your webcam, run:
-   ```bash
-   python scripts/check_yaw.py neutral.jpg turned.jpg
-   ```
-   and adjust `YAW_SIGN` in `src/services/liveness_service.py` if needed.
-5. Both check-in photos stay in memory only and are discarded immediately after verification.
-6. If upgrading an existing Supabase database, run `sql/migrations/004_sessions_and_liveness.sql` in the SQL Editor.
+Tests run completely offline against an in-memory `FakeDB` (`tests/conftest.py`) and `FakeEncoder`:
 
-## Evaluation
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+python -m pytest -q
+```
 
-- FAR (false accept rate) measures how often another person is wrongly matched as a student.
-- FRR (false reject rate) measures how often the right student is wrongly rejected.
-- EER (equal error rate) is the threshold where FAR and FRR meet. Raising the threshold lowers FAR and raises FRR.
+GitHub Actions (`.github/workflows/ci.yml`) runs `ruff`, `pytest`, a headless Streamlit `AppTest` smoke check with `ENCODER_BACKEND=fake`, and a tracked-file hygiene check on every push and pull request to `main`.
 
-To evaluate on your own labeled images:
+## Docker
 
-1. Place folders under `data/eval/<dataset>/<person_id>/<image>.jpg` (at least 2 images per person; `data/eval/` is gitignored).
-2. Open the `Evaluation` page in the teacher dashboard to compare encoders (`insightface` 512-d and optional `dlib` 128-d) with a live threshold slider, or run:
-   ```bash
-   python scripts/eval_report.py --dataset <name> --encoder insightface
-   ```
-3. Copy the suggested `HIGH_THRESHOLD` and `LOW_THRESHOLD` values into `.env`.
+Create a configured `.env` first, then start the container with Docker Compose:
 
-Note: metrics depend heavily on the dataset. Small, clean datasets give optimistic numbers compared to crowded classroom lighting.
+```bash
+docker compose up --build
+```
 
-| Encoder | Dim | EER | ID accuracy (0.50) | Notes |
-|---|---|---|---|---|
-| `insightface` | 512 | placeholder | placeholder | Run `scripts/eval_report.py` on your dataset |
-| `dlib` | 128 | placeholder | placeholder | Optional comparison via `requirements-extra.txt` |
+The container serves the app on `http://localhost:8501`, exposes a Streamlit healthcheck at `/_stcore/health`, and mounts a persistent `insightface_cache` volume for downloaded model weights.
 
-## Folder structure
+## Folder Structure
 
 ```text
 Presently/
-├── app.py                  # Streamlit entry point and role router
-├── sql/                    # PostgreSQL + pgvector schema and migrations
+├── app.py                     # Entry point, deep-link handler, role router
+├── scripts/                   # Yaw sign calibration and evaluation report CLIs
+├── sql/                       # PostgreSQL + pgvector schema and migrations 002-005
 ├── src/
-│   ├── database/           # Supabase client config and plain DB helpers
-│   ├── screens/            # Thin Streamlit UI screens
-│   ├── components/         # Shared UI components
-│   ├── services/           # Business logic layer
-│   └── utils/              # Config, IST dates, join codes, session, theme
-└── .streamlit/config.toml  # Dark theme config
+│   ├── components/            # Shared UI chips, rows, navigation, and modal dialogs
+│   ├── database/              # Supabase client config and DB query helpers
+│   ├── eval/                  # Dataset loader, embedding cache, FAR/FRR/EER metrics
+│   ├── screens/               # Thin Streamlit screens (home, teacher, student)
+│   ├── services/              # Auth, subjects, face matching, sessions, analytics, privacy
+│   └── utils/                 # Config, IST dates, codes, image helpers, theme CSS
+└── tests/                     # Offline pytest unit, service, and AppTest suites
 ```
+
+Further documentation:
+- Architecture and flow diagrams: [docs/architecture.md](docs/architecture.md)
+- Complete tracked file index: [docs/file-guide.md](docs/file-guide.md)
+- Privacy policy and data controls: [PRIVACY.md](PRIVACY.md)
+
+## Limitations
+
+- **Liveness scope:** The head-turn challenge detects static photo spoofing because a printed photo cannot turn left or right on demand. It does not guard against video replay attacks or 3D masks.
+- **Dataset-dependent thresholds:** The default cosine cutoffs (`0.50` present, `0.35` review, `0.05` margin) work as starting points and should be tuned via the `Evaluation` page for your classroom cameras and lighting.
+- **Model licensing:** Default `InsightFace` `buffalo_l` pretrained weights carry a non-commercial research license.
+- **In-memory security state:** Login throttling (`src/services/throttle.py`) and anti-replay nonces (`src/services/self_checkin_service.py`) live in process memory per server instance rather than a shared Redis store.
+- **UI constraints:** Built on Streamlit for rapid full-stack delivery rather than a separate API/frontend stack.
+
+## Roadmap
+
+- Extract `src/services/` into a dedicated FastAPI service exposing REST endpoints under `/api/`.
+- Replace the Streamlit screens with a React client backed by `/api/` while preserving `Supabase`, `FaceEncoder`, and service contracts.
