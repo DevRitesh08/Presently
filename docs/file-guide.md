@@ -33,6 +33,11 @@ Inventory of every tracked file in Presently, grouped by directory.
 - `docs/architecture.md`: Layer diagram, attendance/check-in sequence diagrams, and design rationale.
 - `docs/face_enroll.png`: Minimalist biometric face-contour illustration rendered on the consent onboarding card.
 - `docs/file-guide.md`: Tracked repository file index (this document).
+- `docs/screenshots/landing.png`: Screenshot of the dark editorial Teacher and Student portal cards.
+- `docs/screenshots/live_checkin.png`: Screenshot of the rotating 30s QR live check-in session view.
+- `docs/screenshots/student_dashboard.png`: Screenshot of the student classes overview with shortage notices.
+- `docs/screenshots/take_attendance.png`: Screenshot of the classroom group photo attendance capture view.
+- `docs/screenshots/teacher_dashboard.png`: Screenshot of the teacher subjects overview and stat cards.
 - `docs/student.png`: Dark-editorial Student portal illustration rendered on the landing and login views.
 - `docs/teacher.png`: Dark-editorial Teacher portal illustration rendered on the landing and login views.
 

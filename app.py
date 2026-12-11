@@ -34,8 +34,8 @@ def main() -> None:
         initial_sidebar_state="auto",
     )
 
-    apply_theme()
     init_session()
+    apply_theme()
     _handle_deep_links()
 
     match st.session_state["role"]:

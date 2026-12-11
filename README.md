@@ -8,10 +8,20 @@ Taking manual roll-call in class eats up lecture time, and paper sign-in sheets 
 
 ## Screenshots
 
-- Teacher dashboard and subject roster: `docs/screenshots/teacher_dashboard.png` (placeholder)
-- Classroom group photo attendance: `docs/screenshots/take_attendance.png` (placeholder)
-- Live session QR and student liveness check-in: `docs/screenshots/live_checkin.png` (placeholder)
-- Student classes and shortage notices: `docs/screenshots/student_dashboard.png` (placeholder)
+### Landing & Portal Selection
+![Presently landing portals](docs/screenshots/landing.png)
+
+### Teacher Dashboard & Subjects
+![Teacher subjects dashboard](docs/screenshots/teacher_dashboard.png)
+
+### Take Attendance (Classroom Group Photos)
+![Classroom group photo attendance](docs/screenshots/take_attendance.png)
+
+### Live Session (Rotating 30s QR Check-In)
+![Live rotating QR session](docs/screenshots/live_checkin.png)
+
+### Student Classes & Shortage Notices
+![Student dashboard and shortage notice](docs/screenshots/student_dashboard.png)
 
 ## Features
 

@@ -1,17 +1,17 @@
 import html
 
-from src.utils.styles import TOKENS
-
-_TONES = {
-    "neutral": (TOKENS["text"], TOKENS["border"], "transparent"),
-    "success": (TOKENS["success"], TOKENS["success"], "rgba(95, 185, 138, 0.10)"),
-    "danger": (TOKENS["danger"], TOKENS["danger"], "rgba(217, 96, 76, 0.10)"),
-}
+from src.utils.styles import get_tokens
 
 
 def chip(text: str, tone: str = "neutral") -> str:
     """Return an HTML-escaped pill badge for tags and attendance states."""
-    fg, border, bg = _TONES.get(tone, _TONES["neutral"])
+    t = get_tokens()
+    tones = {
+        "neutral": (t["text"], t["border"], "transparent"),
+        "success": (t["success"], t["success"], t["success_bg"]),
+        "danger": (t["danger"], t["danger"], t["danger_bg"]),
+    }
+    fg, border, bg = tones.get(tone, tones["neutral"])
     safe = html.escape(str(text))
     return (
         f'<span style="'

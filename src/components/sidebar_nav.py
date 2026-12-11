@@ -3,7 +3,7 @@ import html
 import streamlit as st
 
 from src.utils.session import logout
-from src.utils.styles import TOKENS
+from src.utils.styles import get_tokens, theme_toggle_button
 
 
 def sidebar_nav(
@@ -12,7 +12,8 @@ def sidebar_nav(
     user_name: str,
     badge_counts: dict[str, int] | None = None,
 ) -> str:
-    """Render sidebar branding, page navigation, user name, and logout."""
+    """Render sidebar branding, page navigation, user name, theme switch, and logout."""
+    t = get_tokens()
     counts = badge_counts or {}
     if state_key not in st.session_state or st.session_state[state_key] not in items:
         st.session_state[state_key] = items[0]
@@ -29,9 +30,9 @@ def sidebar_nav(
                 font-weight: 300;
                 font-size: 1.65rem;
                 letter-spacing: -0.02em;
-                color: {TOKENS["text"]};
+                color: {t["text"]};
                 margin-bottom: 1.25rem;
-            ">Presently <span style="font-size: 0.8rem; color: {TOKENS["muted"]};
+            ">Presently <span style="font-size: 0.8rem; color: {t["muted"]};
                 vertical-align: super;">(c)</span></div>
             """,
             unsafe_allow_html=True,
@@ -50,10 +51,11 @@ def sidebar_nav(
         st.divider()
         safe_name = html.escape(user_name)
         st.markdown(
-            f'<div style="font-size: 0.95rem; color: {TOKENS["muted"]}; '
+            f'<div style="font-size: 0.95rem; color: {t["muted"]}; '
             f'margin-bottom: 0.65rem;">{safe_name}</div>',
             unsafe_allow_html=True,
         )
+        theme_toggle_button(key=f"{state_key}_theme_btn", use_container_width=True)
         if st.button("Log out", use_container_width=True, key=f"{state_key}_logout_btn"):
             logout()
             st.rerun()

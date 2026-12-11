@@ -49,7 +49,7 @@ from src.utils import config
 from src.utils.annotate import draw_boxes
 from src.utils.images import make_thumbnail_bytes, to_rgb_array
 from src.utils.session import login, logout
-from src.utils.styles import TOKENS, eyebrow, hide_sidebar, page_header
+from src.utils.styles import eyebrow, get_tokens, hide_sidebar, page_header, theme_toggle_button
 from src.utils.timeutil import now_ist, today_ist
 
 _STATUS_LABEL = {
@@ -76,12 +76,16 @@ def _render_auth() -> None:
 
     _, center_col, _ = st.columns([1, 3.6, 1])
     with center_col:
-        st.button(
-            "← Back to home",
-            type="tertiary",
-            key="teacher_back_home_btn",
-            on_click=logout,
-        )
+        nav_l, nav_r = st.columns([2.2, 1.3], vertical_alignment="center")
+        with nav_l:
+            st.button(
+                "← Back to home",
+                type="tertiary",
+                key="teacher_back_home_btn",
+                on_click=logout,
+            )
+        with nav_r:
+            theme_toggle_button(key="teacher_auth_theme_btn", use_container_width=True)
 
         has_img = find_asset("teacher") is not None
         if st.session_state["teacher_auth_mode"] == "login":
@@ -249,7 +253,7 @@ def _render_attn_results(teacher_id: int, run: dict) -> None:
                     '<div style="font-size: 1.04rem; font-weight: 500;">'
                     f'{html.escape(row["name"])}</div>'
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {get_tokens()["muted"]};">'
                     f'{html.escape(row["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
@@ -260,7 +264,7 @@ def _render_attn_results(teacher_id: int, run: dict) -> None:
                 st.markdown(
                     " ".join(badges)
                     + '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.86rem; color: {TOKENS["muted"]}; margin-top: 0.3rem;">'
+                    f'font-size: 0.86rem; color: {get_tokens()["muted"]}; margin-top: 0.3rem;">'
                     f'CONF {conf_text}</div>',
                     unsafe_allow_html=True,
                 )
@@ -446,7 +450,7 @@ def _live_session_page(teacher_id: int) -> None:
         st.markdown(
             chip("OPEN", tone="success")
             + ' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.92rem; '
-            + f'color: {TOKENS["muted"]}; margin-left: 0.5rem;">'
+            + f'color: {get_tokens()["muted"]}; margin-left: 0.5rem;">'
             + f'TIME LEFT {mins_left:02d}:{secs_left:02d}</span>',
             unsafe_allow_html=True,
         )
@@ -491,7 +495,7 @@ def _live_session_page(teacher_id: int) -> None:
                         '<div style="font-size: 1.04rem; font-weight: 500;">'
                         f'{html.escape(row["name"])}</div>'
                         '<div style="font-family: \'JetBrains Mono\', monospace; '
-                        f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
+                        f'font-size: 0.88rem; color: {get_tokens()["muted"]};">'
                         f'{html.escape(row["roll_no"])}</div>',
                         unsafe_allow_html=True,
                     )
@@ -500,7 +504,7 @@ def _live_session_page(teacher_id: int) -> None:
                 with r3:
                     st.markdown(
                         '<div style="font-family: \'JetBrains Mono\', monospace; '
-                        f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
+                        f'font-size: 0.88rem; color: {get_tokens()["muted"]};">'
                         f'{html.escape(marked)} · {conf}</div>',
                         unsafe_allow_html=True,
                     )
@@ -534,7 +538,7 @@ def _review_page(teacher_id: int) -> None:
                     '<div style="font-size: 1.04rem; font-weight: 500;">'
                     f'{html.escape(item["student_name"])}</div>'
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {get_tokens()["muted"]};">'
                     f'{html.escape(item["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
@@ -542,7 +546,7 @@ def _review_page(teacher_id: int) -> None:
                 st.markdown(
                     chip("Pending review", tone="neutral")
                     + ' <span style="font-family: \'JetBrains Mono\', monospace; '
-                    + f'font-size: 0.88rem; color: {TOKENS["muted"]}; '
+                    + f'font-size: 0.88rem; color: {get_tokens()["muted"]}; '
                     + f'margin-left: 0.4rem;">{conf_text}</span>',
                     unsafe_allow_html=True,
                 )
@@ -611,7 +615,7 @@ def _records_page(teacher_id: int) -> None:
                     '<div style="font-size: 1.04rem; font-weight: 500;">'
                     f'{html.escape(entry["name"])}</div>'
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {get_tokens()["muted"]};">'
                     f'{html.escape(entry["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
@@ -620,7 +624,7 @@ def _records_page(teacher_id: int) -> None:
             with c3:
                 st.markdown(
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {get_tokens()["muted"]};">'
                     f'{html.escape(entry["method"].upper())} · {conf}</div>',
                     unsafe_allow_html=True,
                 )
@@ -727,7 +731,7 @@ def _shortage_page(teacher_id: int) -> None:
                     '<div style="font-size: 1.04rem; font-weight: 500;">'
                     f'{html.escape(r["name"])}</div>'
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {get_tokens()["muted"]};">'
                     f'{html.escape(r["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
@@ -738,7 +742,7 @@ def _shortage_page(teacher_id: int) -> None:
                 badge = chip(r["status"], tone=tone_map[r["status"]])
                 extra = (
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.86rem; color: {TOKENS["muted"]}; margin-top: 0.35rem;">'
+                    f'font-size: 0.86rem; color: {get_tokens()["muted"]}; margin-top: 0.35rem;">'
                     f'Needs {r["needed"]} more</div>'
                     if r["needed"] > 0
                     else ""
@@ -837,12 +841,15 @@ def _evaluation_page() -> None:
             y=alt.Y("Rate:Q", title="Rate"),
             color=alt.Color(
                 "Metric:N",
-                scale=alt.Scale(domain=["FAR", "FRR"], range=[TOKENS["danger"], TOKENS["success"]]),
+                scale=alt.Scale(
+                    domain=["FAR", "FRR"],
+                    range=[get_tokens()["danger"], get_tokens()["success"]],
+                ),
             ),
         )
     )
     rule = alt.Chart(pd.DataFrame({"Threshold": [thresholds[idx]]})).mark_rule(
-        color=TOKENS["accent"], strokeDash=[4, 4]
+        color=get_tokens()["accent"], strokeDash=[4, 4]
     ).encode(x="Threshold:Q")
     st.altair_chart((line + rule).properties(height=280), use_container_width=True)
 

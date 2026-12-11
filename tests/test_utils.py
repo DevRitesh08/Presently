@@ -8,7 +8,7 @@ from PIL import Image
 from src.components import sidebar_nav, subject_row, visuals
 from src.components.chip import chip
 from src.database.db import parse_pgvector
-from src.utils import session
+from src.utils import session, styles
 from src.utils.annotate import draw_boxes
 from src.utils.codes import generate_join_code
 from src.utils.images import make_thumbnail_bytes, to_rgb_array
@@ -21,6 +21,10 @@ def test_session_helpers(monkeypatch):
 
     session.init_session()
     assert fake_st.session_state["role"] is None
+    assert session.get_theme() == "dark"
+    session.toggle_theme()
+    assert session.get_theme() == "light"
+    assert styles.get_tokens()["bg"] != styles.DARK_TOKENS["bg"]
     assert fake_st.session_state["pending_join_code"] is None
     assert fake_st.session_state["pending_checkin"] is None
 
@@ -114,6 +118,8 @@ def test_html_escaping_and_sidebar_default(monkeypatch):
         button=lambda *a, **kw: False,
     )
     monkeypatch.setattr(sidebar_nav, "st", nav_st)
+    monkeypatch.setattr(styles, "st", nav_st)
+    monkeypatch.setattr(session, "st", nav_st)
     active = sidebar_nav.sidebar_nav(["Subjects", "Records"], "tp", "Dr. Rao")
     assert active == "Subjects"
 
@@ -126,9 +132,11 @@ def test_visuals_fallback_and_asset_lookup(tmp_path, monkeypatch):
 
     rendered = []
     fake_st = SimpleNamespace(
+        session_state={"theme": "dark"},
         markdown=lambda body, **kw: rendered.append(body),
     )
     monkeypatch.setattr(visuals, "st", fake_st)
+    monkeypatch.setattr(session, "st", fake_st)
     monkeypatch.setattr(visuals, "_ASSET_DIRS", (tmp_path,))
     visuals.render_visual("teacher")
     visuals.render_visual("student")

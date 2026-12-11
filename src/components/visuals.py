@@ -5,6 +5,8 @@ from pathlib import Path
 import streamlit as st
 from PIL import Image
 
+from src.utils.styles import get_tokens
+
 _DOCS_DIR = Path(__file__).resolve().parents[2] / "docs"
 _ASSET_DIRS = (_DOCS_DIR / "assets", _DOCS_DIR)
 
@@ -113,6 +115,7 @@ def _cached_data_uri(
 
 def render_visual(name: str, variant: str = "card") -> None:
     """Render a cached, cropped image from docs/assets/ or docs/, or its minimalist SVG."""
+    t = get_tokens()
     path = find_asset(name)
     if path is not None:
         target_w, target_h, css_height = _VARIANT_DIMS.get(variant, _VARIANT_DIMS["card"])
@@ -125,7 +128,7 @@ def render_visual(name: str, variant: str = "card") -> None:
         )
         st.markdown(
             f'<div style="margin-bottom: 0.75rem; overflow: hidden; border-radius: 12px; '
-            f'border: 1px solid #26262B; background: #0B0B0D;">'
+            f'border: 1px solid {t["border"]}; background: #0B0B0D;">'
             f'<img src="{uri}" alt="{name}" '
             f'style="display: block; width: 100%; height: {css_height}; object-fit: cover;" />'
             f"</div>",
