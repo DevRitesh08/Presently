@@ -4,7 +4,7 @@ from src.services.errors import ServiceError
 from src.services.subject_service import join_by_code
 
 
-@st.dialog("Join a class")
+@st.dialog("Join a class", width="medium")
 def enroll_dialog(student_id: int) -> None:
     """Prompt for a join code and enroll the student."""
     with st.form("enroll_code_form"):

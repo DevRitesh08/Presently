@@ -31,7 +31,10 @@ Inventory of every tracked file in Presently, grouped by directory.
 ## `docs/`
 
 - `docs/architecture.md`: Layer diagram, attendance/check-in sequence diagrams, and design rationale.
+- `docs/face_enroll.png`: Minimalist biometric face-contour illustration rendered on the consent onboarding card.
 - `docs/file-guide.md`: Tracked repository file index (this document).
+- `docs/student.png`: Dark-editorial Student portal illustration rendered on the landing and login views.
+- `docs/teacher.png`: Dark-editorial Teacher portal illustration rendered on the landing and login views.
 
 ## `scripts/`
 
@@ -58,6 +61,7 @@ Inventory of every tracked file in Presently, grouped by directory.
 - `src/components/sidebar_nav.py`: Sidebar navigation component rendering role pages, signed-in user name, pending review count badge, and logout button.
 - `src/components/stat_strip.py`: Renders a row of top-level metric tiles.
 - `src/components/subject_row.py`: Renders a bordered subject summary card with badge chips, mono stats, optional progress bar, and action slot.
+- `src/components/visuals.py`: Loads framed custom illustrations from `docs/` or `docs/assets/` with minimalist SVG fallbacks.
 
 ## `src/database/`
 

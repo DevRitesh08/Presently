@@ -10,6 +10,7 @@ from src.components.dialog_enroll import enroll_dialog
 from src.components.sidebar_nav import sidebar_nav
 from src.components.stat_strip import stat_strip
 from src.components.subject_row import subject_row
+from src.components.visuals import find_asset, render_visual
 from src.services.auth_service import login_student, register_student
 from src.services.consent_service import grant_consent
 from src.services.enrollment_service import (
@@ -31,61 +32,90 @@ from src.utils.session import login, logout
 from src.utils.styles import TOKENS, eyebrow, hide_sidebar, page_header
 
 
+def _set_student_auth_mode(mode: str) -> None:
+    st.session_state["student_auth_mode"] = mode
+
+
 def _render_auth() -> None:
-    hide_sidebar()
+    hide_sidebar(max_width=760)
     if "student_auth_mode" not in st.session_state:
         st.session_state["student_auth_mode"] = "login"
 
-    if st.button("← Back to home", type="tertiary", key="student_back_home_btn"):
-        logout()
-        st.rerun()
+    _, center_col, _ = st.columns([1, 3.6, 1])
+    with center_col:
+        st.button(
+            "← Back to home",
+            type="tertiary",
+            key="student_back_home_btn",
+            on_click=logout,
+        )
 
-    pending_code = st.session_state.get("pending_join_code")
-    if pending_code:
-        st.info(f"Sign in or register to join class {pending_code}.")
+        pending_code = st.session_state.get("pending_join_code")
+        if pending_code:
+            st.info(f"Sign in or register to join class {pending_code}.")
 
-    if st.session_state["student_auth_mode"] == "login":
-        page_header("STUDENT LOGIN", "Sign in", "Use your roll number and password.")
-        with st.form("student_login_form"):
-            roll_no = st.text_input("Roll number", placeholder="CS2026-01")
-            password = st.text_input("Password", type="password")
-            submitted = st.form_submit_button("Sign in", type="primary", use_container_width=True)
-        if submitted:
-            try:
-                user = login_student(roll_no, password)
-                login("student", user)
-                if not st.session_state.get("pending_join_code"):
-                    st.toast("Signed in")
-                st.rerun()
-            except ServiceError as exc:
-                st.error(str(exc))
+        has_img = find_asset("student") is not None
+        if st.session_state["student_auth_mode"] == "login":
+            if has_img:
+                c_img, c_hdr = st.columns([1, 2.5], vertical_alignment="center")
+                with c_img:
+                    render_visual("student", variant="thumb")
+                with c_hdr:
+                    page_header("STUDENT LOGIN", "Sign in", "Use your roll number and password.")
+            else:
+                page_header("STUDENT LOGIN", "Sign in", "Use your roll number and password.")
+            with st.form("student_login_form"):
+                roll_no = st.text_input("Roll number", placeholder="CS2026-01")
+                password = st.text_input("Password", type="password")
+                submitted = st.form_submit_button(
+                    "Sign in", type="primary", use_container_width=True
+                )
+            if submitted:
+                try:
+                    user = login_student(roll_no, password)
+                    login("student", user)
+                    if not st.session_state.get("pending_join_code"):
+                        st.toast("Signed in")
+                    st.rerun()
+                except ServiceError as exc:
+                    st.error(str(exc))
 
-        if st.button("New student? Create an account", type="tertiary", key="student_to_register"):
-            st.session_state["student_auth_mode"] = "register"
-            st.rerun()
-    else:
-        page_header("CREATE ACCOUNT", "Student registration", "Register with your roll number.")
-        with st.form("student_register_form"):
-            roll_no = st.text_input("Roll number", placeholder="CS2026-01")
-            name = st.text_input("Full name", placeholder="Rohan Verma")
-            password = st.text_input("Password", type="password")
-            confirm = st.text_input("Confirm password", type="password")
-            submitted = st.form_submit_button(
-                "Create account", type="primary", use_container_width=True
+            st.button(
+                "New student? Create an account",
+                type="tertiary",
+                key="student_to_register",
+                on_click=_set_student_auth_mode,
+                args=("register",),
             )
-        if submitted:
-            try:
-                user = register_student(roll_no, name, password, confirm)
-                login("student", user)
-                if not st.session_state.get("pending_join_code"):
-                    st.toast("Account created")
-                st.rerun()
-            except ServiceError as exc:
-                st.error(str(exc))
+        else:
+            page_header(
+                "CREATE ACCOUNT", "Student registration", "Register with your roll number."
+            )
+            with st.form("student_register_form"):
+                roll_no = st.text_input("Roll number", placeholder="CS2026-01")
+                name = st.text_input("Full name", placeholder="Rohan Verma")
+                password = st.text_input("Password", type="password")
+                confirm = st.text_input("Confirm password", type="password")
+                submitted = st.form_submit_button(
+                    "Create account", type="primary", use_container_width=True
+                )
+            if submitted:
+                try:
+                    user = register_student(roll_no, name, password, confirm)
+                    login("student", user)
+                    if not st.session_state.get("pending_join_code"):
+                        st.toast("Account created")
+                    st.rerun()
+                except ServiceError as exc:
+                    st.error(str(exc))
 
-        if st.button("Already registered? Sign in", type="tertiary", key="student_to_login"):
-            st.session_state["student_auth_mode"] = "login"
-            st.rerun()
+            st.button(
+                "Already registered? Sign in",
+                type="tertiary",
+                key="student_to_login",
+                on_click=_set_student_auth_mode,
+                args=("login",),
+            )
 
 
 def _classes_page(student_id: int) -> None:
@@ -163,6 +193,7 @@ def _clear_enroll_capture() -> None:
 
 def _consent_step(student_id: int) -> None:
     with st.container(border=True):
+        render_visual("face_enroll", variant="banner")
         st.subheader("Before you enroll your face")
         st.write(
             "Presently uses a numerical face template to mark your classroom attendance "
@@ -295,7 +326,7 @@ def _checkin_page(student_id: int) -> None:
     if last_result:
         st.markdown(
             chip("Checked in", tone="success")
-            + ' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.85rem; '
+            + ' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.92rem; '
             + f'color: {TOKENS["muted"]}; margin-left: 0.5rem;">'
             + f'CONF {last_result["confidence"]:.2f}</span>',
             unsafe_allow_html=True,

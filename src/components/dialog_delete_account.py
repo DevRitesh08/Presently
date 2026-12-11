@@ -5,7 +5,7 @@ from src.services.privacy_service import delete_account
 from src.utils.session import logout
 
 
-@st.dialog("Delete my account")
+@st.dialog("Delete my account", width="medium")
 def delete_account_dialog(student_id: int) -> None:
     """Confirm password before permanently deleting a student account."""
     st.write(

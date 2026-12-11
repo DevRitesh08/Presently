@@ -9,7 +9,7 @@ def _clear_pending_join() -> None:
     st.query_params.pop("join-code", None)
 
 
-@st.dialog("Join class")
+@st.dialog("Join class", width="medium")
 def auto_enroll_dialog(student_id: int, join_code: str) -> None:
     """Confirm enrollment when arriving from a ?join-code= link."""
     try:

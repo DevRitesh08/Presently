@@ -28,6 +28,39 @@ def apply_theme() -> None:
         color: {t["text"]};
         font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
         font-weight: 400;
+        font-size: 16px;
+    }}
+
+    .block-container {{
+        max-width: 960px;
+        padding-top: 2.5rem;
+        padding-bottom: 3rem;
+    }}
+
+    .stMarkdown p, .stMarkdown li {{
+        font-size: 1rem;
+        line-height: 1.55;
+    }}
+
+    [data-testid="stWidgetLabel"] p {{
+        font-size: 0.96rem !important;
+        color: {t["text"]};
+    }}
+
+    [data-testid="stCaptionContainer"] p {{
+        font-size: 0.92rem !important;
+        line-height: 1.45;
+    }}
+
+    [data-testid="stSidebar"] label p {{
+        font-size: 1rem !important;
+    }}
+
+    [data-testid="stCode"] pre,
+    [data-testid="stCode"] code {{
+        white-space: pre-wrap !important;
+        word-break: break-all !important;
+        font-size: 0.92rem !important;
     }}
 
     [data-testid="stHeader"] {{
@@ -51,10 +84,21 @@ def apply_theme() -> None:
         color: {t["text"]};
     }}
 
-    [data-testid="stVerticalBlockBorderWrapper"] {{
+    [data-testid="stVerticalBlockBorderWrapper"],
+    [class*="st-key-home_teacher_card"],
+    [class*="st-key-home_student_card"],
+    [class*="st-key-teacher_subj_row_"],
+    [class*="st-key-student_subj_row_"],
+    [class*="st-key-attn_row_"],
+    [class*="st-key-live_ci_"],
+    [class*="st-key-review_row_"],
+    [class*="st-key-rec_row_"],
+    [class*="st-key-short_row_"],
+    [class*="st-key-ci_sess_row_"] {{
         border: 1px solid {t["border"]} !important;
         border-radius: 14px !important;
-        background-color: {t["surface"]};
+        background-color: {t["surface"]} !important;
+        padding: 1.35rem 1.4rem !important;
     }}
 
     [data-testid="stMetric"] {{
@@ -64,9 +108,10 @@ def apply_theme() -> None:
         padding: 0.9rem 1.1rem;
     }}
 
-    [data-testid="stMetricLabel"] {{
+    [data-testid="stMetricLabel"],
+    [data-testid="stMetricLabel"] p {{
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.72rem;
+        font-size: 0.82rem !important;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         color: {t["muted"]};
@@ -75,41 +120,85 @@ def apply_theme() -> None:
     [data-testid="stMetricValue"] {{
         font-family: 'Inter Tight', sans-serif;
         font-weight: 300;
+        font-size: 1.9rem;
         color: {t["text"]};
     }}
 
+    [data-testid="stForm"] {{
+        background-color: {t["surface"]};
+        border: 1px solid {t["border"]} !important;
+        border-radius: 14px !important;
+        padding: 1.35rem !important;
+    }}
+
     .stButton > button,
-    [data-testid="stFormSubmitButton"] > button {{
+    [data-testid="stFormSubmitButton"] button,
+    [data-testid="stDownloadButton"] button {{
         border-radius: 9999px !important;
-        font-weight: 500;
-        padding: 0.45rem 1.25rem;
+        font-weight: 500 !important;
+        font-size: 0.96rem !important;
+        padding: 0.55rem 1.3rem !important;
+        min-height: 2.65rem !important;
         box-shadow: none !important;
-        transition: background-color 150ms ease, border-color 150ms ease;
+        transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
     }}
 
     .stButton > button[kind="primary"],
-    [data-testid="stBaseButton-primary"] {{
+    [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"],
+    [data-testid="stBaseButton-primary"],
+    [data-testid="stBaseButton-primaryFormSubmit"] {{
         background-color: {t["accent"]} !important;
         color: {t["bg"]} !important;
         border: 1px solid {t["accent"]} !important;
     }}
 
+    .stButton > button[kind="primary"] *,
+    [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"] *,
+    [data-testid="stBaseButton-primary"] *,
+    [data-testid="stBaseButton-primaryFormSubmit"] * {{
+        color: {t["bg"]} !important;
+    }}
+
     .stButton > button[kind="primary"]:hover,
-    [data-testid="stBaseButton-primary"]:hover {{
+    [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"]:hover,
+    [data-testid="stBaseButton-primary"]:hover,
+    [data-testid="stBaseButton-primaryFormSubmit"]:hover {{
         background-color: {t["text"]} !important;
         border-color: {t["text"]} !important;
+        color: {t["bg"]} !important;
     }}
 
     .stButton > button[kind="secondary"],
-    [data-testid="stBaseButton-secondary"] {{
+    [data-testid="stFormSubmitButton"] button[kind="secondaryFormSubmit"],
+    [data-testid="stBaseButton-secondary"],
+    [data-testid="stBaseButton-secondaryFormSubmit"],
+    [data-testid="stDownloadButton"] button {{
         background-color: transparent !important;
         color: {t["text"]} !important;
         border: 1px solid {t["border"]} !important;
     }}
 
+    .stButton > button[kind="secondary"] *,
+    [data-testid="stFormSubmitButton"] button[kind="secondaryFormSubmit"] *,
+    [data-testid="stBaseButton-secondary"] *,
+    [data-testid="stBaseButton-secondaryFormSubmit"] *,
+    [data-testid="stDownloadButton"] button * {{
+        color: {t["text"]} !important;
+    }}
+
     .stButton > button[kind="secondary"]:hover,
-    [data-testid="stBaseButton-secondary"]:hover {{
+    [data-testid="stFormSubmitButton"] button[kind="secondaryFormSubmit"]:hover,
+    [data-testid="stBaseButton-secondary"]:hover,
+    [data-testid="stBaseButton-secondaryFormSubmit"]:hover,
+    [data-testid="stDownloadButton"] button:hover {{
         background-color: {t["raised"]} !important;
+        border-color: {t["muted"]} !important;
+    }}
+
+    .stButton > button:disabled,
+    [data-testid="stFormSubmitButton"] button:disabled {{
+        opacity: 0.42 !important;
+        cursor: not-allowed !important;
     }}
 
     .stButton > button[kind="tertiary"],
@@ -118,19 +207,32 @@ def apply_theme() -> None:
         color: {t["muted"]} !important;
         border: none !important;
         padding: 0.2rem 0 !important;
+        min-height: auto !important;
+    }}
+
+    .stButton > button[kind="tertiary"] *,
+    [data-testid="stBaseButton-tertiary"] * {{
+        color: {t["muted"]} !important;
     }}
 
     .stButton > button[kind="tertiary"]:hover,
-    [data-testid="stBaseButton-tertiary"]:hover {{
+    .stButton > button[kind="tertiary"]:hover *,
+    [data-testid="stBaseButton-tertiary"]:hover,
+    [data-testid="stBaseButton-tertiary"]:hover * {{
         color: {t["text"]} !important;
         background-color: transparent !important;
     }}
 
     input, textarea, [data-baseweb="input"] > div, [data-baseweb="select"] > div {{
-        background-color: {t["surface"]} !important;
+        background-color: {t["bg"]} !important;
         border-color: {t["border"]} !important;
         color: {t["text"]} !important;
         border-radius: 10px !important;
+    }}
+
+    [data-baseweb="input"] > div:focus-within,
+    [data-baseweb="select"] > div:focus-within {{
+        border-color: {t["accent"]} !important;
     }}
 
     hr {{
@@ -141,26 +243,26 @@ def apply_theme() -> None:
 
     .presently-eyebrow {{
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.72rem;
+        font-size: 0.82rem;
         font-weight: 500;
         text-transform: uppercase;
-        letter-spacing: 0.14em;
+        letter-spacing: 0.12em;
         color: {t["muted"]};
-        margin-bottom: 0.35rem;
+        margin-bottom: 0.4rem;
     }}
 
     .presently-title {{
         font-family: 'Inter Tight', sans-serif;
         font-weight: 300;
-        font-size: 2.2rem;
+        font-size: 2.35rem;
         line-height: 1.1;
         letter-spacing: -0.02em;
         color: {t["text"]};
-        margin: 0 0 0.4rem 0;
+        margin: 0 0 0.45rem 0;
     }}
 
     .presently-subtitle {{
-        font-size: 0.95rem;
+        font-size: 1.05rem;
         color: {t["muted"]};
         margin: 0 0 1rem 0;
     }}
@@ -169,10 +271,10 @@ def apply_theme() -> None:
         background-color: {t["info"]};
         border: 1px solid {t["border"]};
         border-radius: 9999px;
-        padding: 0.35rem 0.9rem;
+        padding: 0.4rem 0.95rem;
         display: inline-block;
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.75rem;
+        font-size: 0.85rem;
         color: {t["text"]};
     }}
     </style>
@@ -180,20 +282,20 @@ def apply_theme() -> None:
     st.markdown(css, unsafe_allow_html=True)
 
 
-def hide_sidebar() -> None:
-    """Hide the sidebar and center logged-out content in a narrow column."""
+def hide_sidebar(max_width: int = 760) -> None:
+    """Hide the sidebar and center logged-out content cleanly."""
     st.markdown(
-        """
+        f"""
         <style>
         [data-testid="stSidebar"],
-        [data-testid="collapsedControl"] {
+        [data-testid="collapsedControl"] {{
             display: none !important;
-        }
-        .block-container {
-            max-width: 520px;
-            padding-top: 4.5rem;
+        }}
+        .block-container {{
+            max-width: {int(max_width)}px;
+            padding-top: 3.5rem;
             padding-bottom: 3rem;
-        }
+        }}
         </style>
         """,
         unsafe_allow_html=True,

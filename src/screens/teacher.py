@@ -14,6 +14,7 @@ from src.components.dialog_share_subject import share_subject_dialog
 from src.components.sidebar_nav import sidebar_nav
 from src.components.stat_strip import stat_strip
 from src.components.subject_row import subject_row
+from src.components.visuals import find_asset, render_visual
 from src.services.analytics_service import (
     attendance_trend,
     confidence_summary,
@@ -64,55 +65,82 @@ _STATUS_TONE = {
 }
 
 
+def _set_teacher_auth_mode(mode: str) -> None:
+    st.session_state["teacher_auth_mode"] = mode
+
+
 def _render_auth() -> None:
-    hide_sidebar()
+    hide_sidebar(max_width=760)
     if "teacher_auth_mode" not in st.session_state:
         st.session_state["teacher_auth_mode"] = "login"
 
-    if st.button("← Back to home", type="tertiary", key="teacher_back_home_btn"):
-        logout()
-        st.rerun()
+    _, center_col, _ = st.columns([1, 3.6, 1])
+    with center_col:
+        st.button(
+            "← Back to home",
+            type="tertiary",
+            key="teacher_back_home_btn",
+            on_click=logout,
+        )
 
-    if st.session_state["teacher_auth_mode"] == "login":
-        page_header("TEACHER LOGIN", "Sign in", "Use your username and password.")
-        with st.form("teacher_login_form"):
-            username = st.text_input("Username", placeholder="prof_rao")
-            password = st.text_input("Password", type="password")
-            submitted = st.form_submit_button("Sign in", type="primary", use_container_width=True)
-        if submitted:
-            try:
-                user = login_teacher(username, password)
-                login("teacher", user)
-                st.toast("Signed in")
-                st.rerun()
-            except ServiceError as exc:
-                st.error(str(exc))
+        has_img = find_asset("teacher") is not None
+        if st.session_state["teacher_auth_mode"] == "login":
+            if has_img:
+                c_img, c_hdr = st.columns([1, 2.5], vertical_alignment="center")
+                with c_img:
+                    render_visual("teacher", variant="thumb")
+                with c_hdr:
+                    page_header("TEACHER LOGIN", "Sign in", "Use your username and password.")
+            else:
+                page_header("TEACHER LOGIN", "Sign in", "Use your username and password.")
+            with st.form("teacher_login_form"):
+                username = st.text_input("Username", placeholder="prof_rao")
+                password = st.text_input("Password", type="password")
+                submitted = st.form_submit_button(
+                    "Sign in", type="primary", use_container_width=True
+                )
+            if submitted:
+                try:
+                    user = login_teacher(username, password)
+                    login("teacher", user)
+                    st.toast("Signed in")
+                    st.rerun()
+                except ServiceError as exc:
+                    st.error(str(exc))
 
-        if st.button("New teacher? Create an account", type="tertiary", key="teacher_to_register"):
-            st.session_state["teacher_auth_mode"] = "register"
-            st.rerun()
-    else:
-        page_header("CREATE ACCOUNT", "Teacher registration", "Set up your faculty account.")
-        with st.form("teacher_register_form"):
-            username = st.text_input("Username", placeholder="prof_rao")
-            name = st.text_input("Full name", placeholder="Dr. Asha Rao")
-            password = st.text_input("Password", type="password")
-            confirm = st.text_input("Confirm password", type="password")
-            submitted = st.form_submit_button(
-                "Create account", type="primary", use_container_width=True
+            st.button(
+                "New teacher? Create an account",
+                type="tertiary",
+                key="teacher_to_register",
+                on_click=_set_teacher_auth_mode,
+                args=("register",),
             )
-        if submitted:
-            try:
-                user = register_teacher(username, name, password, confirm)
-                login("teacher", user)
-                st.toast("Account created")
-                st.rerun()
-            except ServiceError as exc:
-                st.error(str(exc))
+        else:
+            page_header("CREATE ACCOUNT", "Teacher registration", "Set up your faculty account.")
+            with st.form("teacher_register_form"):
+                username = st.text_input("Username", placeholder="prof_rao")
+                name = st.text_input("Full name", placeholder="Dr. Asha Rao")
+                password = st.text_input("Password", type="password")
+                confirm = st.text_input("Confirm password", type="password")
+                submitted = st.form_submit_button(
+                    "Create account", type="primary", use_container_width=True
+                )
+            if submitted:
+                try:
+                    user = register_teacher(username, name, password, confirm)
+                    login("teacher", user)
+                    st.toast("Account created")
+                    st.rerun()
+                except ServiceError as exc:
+                    st.error(str(exc))
 
-        if st.button("Already registered? Sign in", type="tertiary", key="teacher_to_login"):
-            st.session_state["teacher_auth_mode"] = "login"
-            st.rerun()
+            st.button(
+                "Already registered? Sign in",
+                type="tertiary",
+                key="teacher_to_login",
+                on_click=_set_teacher_auth_mode,
+                args=("login",),
+            )
 
 
 def _subjects_page(teacher_id: int) -> None:
@@ -215,12 +243,13 @@ def _render_attn_results(teacher_id: int, run: dict) -> None:
         label_text, tone = _STATUS_TONE[row["status"]]
         conf_text = f"{row['confidence']:.2f}" if row["confidence"] is not None else "--"
         with st.container(border=True, key=f"attn_row_{sid}"):
-            c1, c2, c3 = st.columns([3, 2, 3], vertical_alignment="center")
+            c1, c2, c3 = st.columns([2.8, 2, 3.2], vertical_alignment="center")
             with c1:
                 st.markdown(
-                    f'<div style="font-weight: 500;">{html.escape(row["name"])}</div>'
+                    '<div style="font-size: 1.04rem; font-weight: 500;">'
+                    f'{html.escape(row["name"])}</div>'
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
                     f'{html.escape(row["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
@@ -231,7 +260,7 @@ def _render_attn_results(teacher_id: int, run: dict) -> None:
                 st.markdown(
                     " ".join(badges)
                     + '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.75rem; color: {TOKENS["muted"]}; margin-top: 0.25rem;">'
+                    f'font-size: 0.86rem; color: {TOKENS["muted"]}; margin-top: 0.3rem;">'
                     f'CONF {conf_text}</div>',
                     unsafe_allow_html=True,
                 )
@@ -416,7 +445,7 @@ def _live_session_page(teacher_id: int) -> None:
     with head_left:
         st.markdown(
             chip("OPEN", tone="success")
-            + ' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.85rem; '
+            + ' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.92rem; '
             + f'color: {TOKENS["muted"]}; margin-left: 0.5rem;">'
             + f'TIME LEFT {mins_left:02d}:{secs_left:02d}</span>',
             unsafe_allow_html=True,
@@ -438,13 +467,13 @@ def _live_session_page(teacher_id: int) -> None:
         buf = io.BytesIO()
         qr.save(buf, kind="png", scale=7, border=2)
 
-        q_col, info_col = st.columns([2, 3], vertical_alignment="center")
+        q_col, info_col = st.columns([1.8, 3.2], vertical_alignment="center")
         with q_col:
             st.image(buf.getvalue(), caption="Scan to check in", use_container_width=True)
         with info_col:
             eyebrow(f"QR REFRESH IN {secs_in_window}S")
             st.progress(secs_in_window / 30.0)
-            st.code(link, language="text")
+            st.code(link, language="text", wrap_lines=True)
 
         st.divider()
         checkins = list_checkins(teacher_id, live["session_id"])
@@ -459,9 +488,10 @@ def _live_session_page(teacher_id: int) -> None:
                 r1, r2, r3 = st.columns([3, 2, 2], vertical_alignment="center")
                 with r1:
                     st.markdown(
-                        f'<div style="font-weight: 500;">{html.escape(row["name"])}</div>'
+                        '<div style="font-size: 1.04rem; font-weight: 500;">'
+                        f'{html.escape(row["name"])}</div>'
                         '<div style="font-family: \'JetBrains Mono\', monospace; '
-                        f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                        f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
                         f'{html.escape(row["roll_no"])}</div>',
                         unsafe_allow_html=True,
                     )
@@ -470,7 +500,7 @@ def _live_session_page(teacher_id: int) -> None:
                 with r3:
                     st.markdown(
                         '<div style="font-family: \'JetBrains Mono\', monospace; '
-                        f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                        f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
                         f'{html.escape(marked)} · {conf}</div>',
                         unsafe_allow_html=True,
                     )
@@ -498,12 +528,13 @@ def _review_page(teacher_id: int) -> None:
         log_id = item["id"]
         conf_text = f"{item['confidence']:.2f}" if item["confidence"] is not None else "--"
         with st.container(border=True, key=f"review_row_{log_id}"):
-            c1, c2, c3 = st.columns([3, 2, 2], vertical_alignment="center")
+            c1, c2, c3 = st.columns([3, 2, 2.6], vertical_alignment="center")
             with c1:
                 st.markdown(
-                    f'<div style="font-weight: 500;">{html.escape(item["student_name"])}</div>'
+                    '<div style="font-size: 1.04rem; font-weight: 500;">'
+                    f'{html.escape(item["student_name"])}</div>'
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
                     f'{html.escape(item["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
@@ -511,7 +542,7 @@ def _review_page(teacher_id: int) -> None:
                 st.markdown(
                     chip("Pending review", tone="neutral")
                     + ' <span style="font-family: \'JetBrains Mono\', monospace; '
-                    + f'font-size: 0.78rem; color: {TOKENS["muted"]}; '
+                    + f'font-size: 0.88rem; color: {TOKENS["muted"]}; '
                     + f'margin-left: 0.4rem;">{conf_text}</span>',
                     unsafe_allow_html=True,
                 )
@@ -577,9 +608,10 @@ def _records_page(teacher_id: int) -> None:
             c1, c2, c3 = st.columns([3, 2, 2], vertical_alignment="center")
             with c1:
                 st.markdown(
-                    f'<div style="font-weight: 500;">{html.escape(entry["name"])}</div>'
+                    '<div style="font-size: 1.04rem; font-weight: 500;">'
+                    f'{html.escape(entry["name"])}</div>'
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
                     f'{html.escape(entry["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
@@ -588,7 +620,7 @@ def _records_page(teacher_id: int) -> None:
             with c3:
                 st.markdown(
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
                     f'{html.escape(entry["method"].upper())} · {conf}</div>',
                     unsafe_allow_html=True,
                 )
@@ -692,9 +724,10 @@ def _shortage_page(teacher_id: int) -> None:
             c1, c2, c3 = st.columns([3, 3, 2], vertical_alignment="center")
             with c1:
                 st.markdown(
-                    f'<div style="font-weight: 500;">{html.escape(r["name"])}</div>'
+                    '<div style="font-size: 1.04rem; font-weight: 500;">'
+                    f'{html.escape(r["name"])}</div>'
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.78rem; color: {TOKENS["muted"]};">'
+                    f'font-size: 0.88rem; color: {TOKENS["muted"]};">'
                     f'{html.escape(r["roll_no"])}</div>',
                     unsafe_allow_html=True,
                 )
@@ -705,7 +738,7 @@ def _shortage_page(teacher_id: int) -> None:
                 badge = chip(r["status"], tone=tone_map[r["status"]])
                 extra = (
                     '<div style="font-family: \'JetBrains Mono\', monospace; '
-                    f'font-size: 0.74rem; color: {TOKENS["muted"]}; margin-top: 0.3rem;">'
+                    f'font-size: 0.86rem; color: {TOKENS["muted"]}; margin-top: 0.35rem;">'
                     f'Needs {r["needed"]} more</div>'
                     if r["needed"] > 0
                     else ""

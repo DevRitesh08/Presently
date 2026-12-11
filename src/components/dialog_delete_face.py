@@ -8,7 +8,7 @@ def _clear_enroll_state() -> None:
         st.session_state.pop(key, None)
 
 
-@st.dialog("Delete face data")
+@st.dialog("Delete face data", width="medium")
 def delete_face_dialog(student_id: int) -> None:
     """Confirm removal of the student's stored face template and consent record."""
     st.write(

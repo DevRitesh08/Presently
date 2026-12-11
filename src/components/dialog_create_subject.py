@@ -4,7 +4,7 @@ from src.services.errors import ServiceError
 from src.services.subject_service import create_subject
 
 
-@st.dialog("New subject")
+@st.dialog("New subject", width="medium")
 def create_subject_dialog(teacher_id: int) -> None:
     """Create a subject with an auto-generated join code."""
     with st.form("create_subject_form"):

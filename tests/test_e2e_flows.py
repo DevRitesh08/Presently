@@ -14,7 +14,7 @@ def test_end_to_end_teacher_subject_and_student_join(fake_db):
     assert not at.exception
 
     # Continue as Teacher -> switch to Register -> create account -> create subject.
-    at.button(key="home_continue_btn").click().run(timeout=30)
+    at.button(key="home_teacher_btn").click().run(timeout=30)
     at.button(key="teacher_to_register").click().run(timeout=30)
     at.text_input[0].set_value("prof_rao")
     at.text_input[1].set_value("Dr. Rao")

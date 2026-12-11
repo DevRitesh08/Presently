@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from src.components import sidebar_nav, subject_row
+from src.components import sidebar_nav, subject_row, visuals
 from src.components.chip import chip
 from src.database.db import parse_pgvector
 from src.utils import session
@@ -116,3 +116,21 @@ def test_html_escaping_and_sidebar_default(monkeypatch):
     monkeypatch.setattr(sidebar_nav, "st", nav_st)
     active = sidebar_nav.sidebar_nav(["Subjects", "Records"], "tp", "Dr. Rao")
     assert active == "Subjects"
+
+
+def test_visuals_fallback_and_asset_lookup(tmp_path, monkeypatch):
+    img_path = tmp_path / "teacher.png"
+    Image.new("RGB", (64, 64), color=(20, 20, 24)).save(img_path)
+    assert visuals.find_asset("teacher", asset_dir=tmp_path) == img_path
+    assert visuals.find_asset("missing", asset_dir=tmp_path) is None
+
+    rendered = []
+    fake_st = SimpleNamespace(
+        markdown=lambda body, **kw: rendered.append(body),
+    )
+    monkeypatch.setattr(visuals, "st", fake_st)
+    monkeypatch.setattr(visuals, "_ASSET_DIRS", (tmp_path,))
+    visuals.render_visual("teacher")
+    visuals.render_visual("student")
+    assert "data:image/webp;base64," in rendered[0]
+    assert "<svg" in rendered[1]

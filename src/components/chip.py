@@ -15,8 +15,8 @@ def chip(text: str, tone: str = "neutral") -> str:
     safe = html.escape(str(text))
     return (
         f'<span style="'
-        f"display: inline-block; padding: 0.18rem 0.65rem; "
+        f"display: inline-block; padding: 0.24rem 0.72rem; "
         f"border-radius: 9999px; border: 1px solid {border}; background: {bg}; "
         f"color: {fg}; font-family: 'JetBrains Mono', monospace; "
-        f'font-size: 0.72rem; letter-spacing: 0.04em;">{safe}</span>'
+        f'font-size: 0.82rem; letter-spacing: 0.04em;">{safe}</span>'
     )
