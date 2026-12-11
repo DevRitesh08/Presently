@@ -6,10 +6,16 @@ from src.utils import config
 @lru_cache(maxsize=1)
 def get_supabase():
     """Return one shared Supabase client for the current process."""
-    if not config.SUPABASE_URL:
-        raise RuntimeError("Missing required environment variable: SUPABASE_URL")
-    if not config.SUPABASE_KEY:
-        raise RuntimeError("Missing required environment variable: SUPABASE_KEY")
+    url = config.SUPABASE_URL or config.get_setting("SUPABASE_URL")
+    key = config.SUPABASE_KEY or config.get_setting("SUPABASE_KEY")
+    if not url:
+        raise RuntimeError(
+            "Missing SUPABASE_URL. Add it to .env locally or Streamlit Cloud App Secrets."
+        )
+    if not key:
+        raise RuntimeError(
+            "Missing SUPABASE_KEY. Add it to .env locally or Streamlit Cloud App Secrets."
+        )
     from supabase import create_client
 
-    return create_client(config.SUPABASE_URL, config.SUPABASE_KEY)
+    return create_client(url, key)

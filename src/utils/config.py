@@ -11,8 +11,26 @@ _DEFAULT_LOW = 0.35
 _DEFAULT_MARGIN = 0.05
 
 
+def get_setting(name: str, default: str = "") -> str:
+    """Read a setting from environment variables first, then Streamlit secrets."""
+    env_val = (os.getenv(name) or "").strip()
+    if env_val:
+        return env_val
+    try:
+        import streamlit as st
+
+        secret_val = st.secrets.get(name)
+        if secret_val is not None:
+            text = str(secret_val).strip()
+            if text:
+                return text
+    except Exception:
+        pass
+    return default
+
+
 def _float_env(name: str, default: float) -> float:
-    raw = (os.getenv(name) or "").strip()
+    raw = get_setting(name)
     if not raw:
         return default
     try:
@@ -35,11 +53,11 @@ def _load_thresholds() -> tuple[float, float, float]:
     return high, low, margin
 
 
-SUPABASE_URL: str = (os.getenv("SUPABASE_URL") or "").strip()
-SUPABASE_KEY: str = (os.getenv("SUPABASE_KEY") or "").strip()
-APP_TZ: str = (os.getenv("APP_TZ") or "Asia/Kolkata").strip()
-APP_DOMAIN: str = (os.getenv("APP_DOMAIN") or "http://localhost:8501").strip().rstrip("/")
-ENCODER_BACKEND: str = (os.getenv("ENCODER_BACKEND") or "insightface").strip().lower()
+SUPABASE_URL: str = get_setting("SUPABASE_URL")
+SUPABASE_KEY: str = get_setting("SUPABASE_KEY")
+APP_TZ: str = get_setting("APP_TZ", "Asia/Kolkata")
+APP_DOMAIN: str = get_setting("APP_DOMAIN", "http://localhost:8501").rstrip("/")
+ENCODER_BACKEND: str = get_setting("ENCODER_BACKEND", "insightface").lower()
 HIGH_THRESHOLD, LOW_THRESHOLD, MARGIN = _load_thresholds()
 _raw_shortage = _float_env("SHORTAGE_PERCENT", 75.0)
 SHORTAGE_PERCENT: float = _raw_shortage if 0.0 < _raw_shortage < 100.0 else 75.0

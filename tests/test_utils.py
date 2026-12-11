@@ -8,7 +8,7 @@ from PIL import Image
 from src.components import sidebar_nav, subject_row, visuals
 from src.components.chip import chip
 from src.database.db import parse_pgvector
-from src.utils import session, styles
+from src.utils import config, session, styles
 from src.utils.annotate import draw_boxes
 from src.utils.codes import generate_join_code
 from src.utils.images import make_thumbnail_bytes, to_rgb_array
@@ -142,3 +142,13 @@ def test_visuals_fallback_and_asset_lookup(tmp_path, monkeypatch):
     visuals.render_visual("student")
     assert "data:image/webp;base64," in rendered[0]
     assert "<svg" in rendered[1]
+
+
+def test_config_reads_st_secrets_fallback(monkeypatch):
+    import streamlit as st
+
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.setattr(st, "secrets", {"SUPABASE_URL": "https://demo.supabase.co"})
+    assert config.get_setting("SUPABASE_URL") == "https://demo.supabase.co"
+    monkeypatch.setenv("SUPABASE_URL", "https://env.supabase.co")
+    assert config.get_setting("SUPABASE_URL") == "https://env.supabase.co"
