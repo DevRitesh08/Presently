@@ -29,7 +29,7 @@ from src.services.shortage_service import student_notices
 from src.services.subject_service import leave_subject, list_student_subjects
 from src.utils.images import make_thumbnail_bytes, to_rgb_array
 from src.utils.session import login, logout
-from src.utils.styles import TOKENS, eyebrow, hide_sidebar, page_header
+from src.utils.styles import eyebrow, get_tokens, hide_sidebar, page_header, theme_toggle_button
 
 
 def _set_student_auth_mode(mode: str) -> None:
@@ -43,12 +43,16 @@ def _render_auth() -> None:
 
     _, center_col, _ = st.columns([1, 3.6, 1])
     with center_col:
-        st.button(
-            "← Back to home",
-            type="tertiary",
-            key="student_back_home_btn",
-            on_click=logout,
-        )
+        nav_l, nav_r = st.columns([2.2, 1.3], vertical_alignment="center")
+        with nav_l:
+            st.button(
+                "← Back to home",
+                type="tertiary",
+                key="student_back_home_btn",
+                on_click=logout,
+            )
+        with nav_r:
+            theme_toggle_button(key="student_auth_theme_btn", use_container_width=True)
 
         pending_code = st.session_state.get("pending_join_code")
         if pending_code:
@@ -327,7 +331,7 @@ def _checkin_page(student_id: int) -> None:
         st.markdown(
             chip("Checked in", tone="success")
             + ' <span style="font-family: \'JetBrains Mono\', monospace; font-size: 0.92rem; '
-            + f'color: {TOKENS["muted"]}; margin-left: 0.5rem;">'
+            + f'color: {get_tokens()["muted"]}; margin-left: 0.5rem;">'
             + f'CONF {last_result["confidence"]:.2f}</span>',
             unsafe_allow_html=True,
         )

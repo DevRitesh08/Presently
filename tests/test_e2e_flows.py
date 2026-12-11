@@ -12,6 +12,12 @@ APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 def test_end_to_end_teacher_subject_and_student_join(fake_db):
     at = AppTest.from_file(APP_PATH).run(timeout=30)
     assert not at.exception
+    assert at.session_state["theme"] == "dark"
+
+    at.button(key="home_theme_btn").click().run(timeout=30)
+    assert at.session_state["theme"] == "light"
+    at.button(key="home_theme_btn").click().run(timeout=30)
+    assert at.session_state["theme"] == "dark"
 
     # Continue as Teacher -> switch to Register -> create account -> create subject.
     at.button(key="home_teacher_btn").click().run(timeout=30)
@@ -20,7 +26,7 @@ def test_end_to_end_teacher_subject_and_student_join(fake_db):
     at.text_input[1].set_value("Dr. Rao")
     at.text_input[2].set_value("pass12345")
     at.text_input[3].set_value("pass12345")
-    at.button[1].click().run(timeout=30)  # Create account form submit
+    next(b for b in at.button if b.label == "Create account").click().run(timeout=30)
     assert not at.exception
     assert at.session_state["role"] == "teacher"
     assert at.session_state["user"]["username"] == "prof_rao"
@@ -45,7 +51,7 @@ def test_end_to_end_teacher_subject_and_student_join(fake_db):
     at.text_input[1].set_value("Asha")
     at.text_input[2].set_value("pass12345")
     at.text_input[3].set_value("pass12345")
-    at.button[1].click().run(timeout=30)
+    next(b for b in at.button if b.label == "Create account").click().run(timeout=30)
     assert not at.exception
     assert at.session_state["user"]["roll_no"] == "CS2026-01"
 

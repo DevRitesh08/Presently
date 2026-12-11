@@ -2,14 +2,20 @@ import streamlit as st
 
 from src.components.visuals import render_visual
 from src.utils.session import login
-from src.utils.styles import TOKENS, eyebrow, hide_sidebar
+from src.utils.styles import eyebrow, get_tokens, hide_sidebar, theme_toggle_button
 
 
 def home_screen() -> None:
     """Render the logged-out landing view with Teacher and Student portal cards."""
     hide_sidebar(max_width=760)
+    t = get_tokens()
 
-    eyebrow("CLASSROOM ATTENDANCE")
+    top_left, top_right = st.columns([4, 1.3], vertical_alignment="center")
+    with top_left:
+        eyebrow("CLASSROOM ATTENDANCE")
+    with top_right:
+        theme_toggle_button(key="home_theme_btn", use_container_width=True)
+
     st.markdown(
         f"""
         <h1 style="
@@ -18,12 +24,12 @@ def home_screen() -> None:
             font-size: 3.1rem;
             line-height: 1.05;
             letter-spacing: -0.03em;
-            color: {TOKENS["text"]};
+            color: {t["text"]};
             margin: 0.25rem 0 0.6rem 0;
         ">Presently</h1>
         <p style="
-            color: {TOKENS["muted"]};
-            font-size: 1rem;
+            color: {t["muted"]};
+            font-size: 1.05rem;
             margin: 0 0 1.5rem 0;
         ">Fast classroom attendance without paper roll call or proxy sign-ins.</p>
         """,

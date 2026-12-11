@@ -30,3 +30,6 @@ data/eval_cache/
 *.onnx
 *.npy
 *.npz
+
+# Local notes
+docs/face-matching-vs-svm.md

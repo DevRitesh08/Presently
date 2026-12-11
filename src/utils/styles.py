@@ -2,7 +2,9 @@ import html
 
 import streamlit as st
 
-TOKENS = {
+from src.utils.session import get_theme, toggle_theme
+
+DARK_TOKENS = {
     "bg": "#0B0B0D",
     "surface": "#131316",
     "raised": "#2B2A29",
@@ -10,20 +12,49 @@ TOKENS = {
     "text": "#F2F0EC",
     "muted": "#8E8C88",
     "accent": "#E8E4DC",
+    "on_accent": "#0B0B0D",
+    "hover_accent": "#FFFFFF",
     "info": "#10131F",
     "success": "#5FB98A",
     "danger": "#D9604C",
+    "success_bg": "rgba(95, 185, 138, 0.12)",
+    "danger_bg": "rgba(217, 96, 76, 0.12)",
 }
 
+LIGHT_TOKENS = {
+    "bg": "#F4F1EA",
+    "surface": "#FFFFFF",
+    "raised": "#EAE5DC",
+    "border": "#DED8CE",
+    "text": "#141416",
+    "muted": "#5E5B56",
+    "accent": "#141416",
+    "on_accent": "#F4F1EA",
+    "hover_accent": "#2B2A29",
+    "info": "#EAE5DC",
+    "success": "#1E7D52",
+    "danger": "#B83B28",
+    "success_bg": "rgba(30, 125, 82, 0.10)",
+    "danger_bg": "rgba(184, 59, 40, 0.10)",
+}
 
-def apply_theme() -> None:
-    """Inject Presently dark editorial fonts, tokens, and component overrides."""
-    t = TOKENS
+TOKENS = DARK_TOKENS
+
+
+def get_tokens(theme: str | None = None) -> dict[str, str]:
+    """Return the active theme color token mapping."""
+    active = theme if theme in ("dark", "light") else get_theme()
+    return LIGHT_TOKENS if active == "light" else DARK_TOKENS
+
+
+def apply_theme(theme: str | None = None) -> None:
+    """Inject Presently dark/light editorial fonts, tokens, and component overrides."""
+    t = get_tokens(theme)
     css = f"""
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap');
 
-    html, body, [class*="css"], .stApp {{
+    html, body, [class*="css"], .stApp, [data-testid="stAppViewContainer"] {{
         background-color: {t["bg"]};
         color: {t["text"]};
         font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -40,20 +71,23 @@ def apply_theme() -> None:
     .stMarkdown p, .stMarkdown li {{
         font-size: 1rem;
         line-height: 1.55;
+        color: {t["text"]};
     }}
 
     [data-testid="stWidgetLabel"] p {{
         font-size: 0.96rem !important;
-        color: {t["text"]};
+        color: {t["text"]} !important;
     }}
 
     [data-testid="stCaptionContainer"] p {{
         font-size: 0.92rem !important;
         line-height: 1.45;
+        color: {t["muted"]} !important;
     }}
 
     [data-testid="stSidebar"] label p {{
         font-size: 1rem !important;
+        color: {t["text"]} !important;
     }}
 
     [data-testid="stCode"] pre,
@@ -61,6 +95,8 @@ def apply_theme() -> None:
         white-space: pre-wrap !important;
         word-break: break-all !important;
         font-size: 0.92rem !important;
+        background-color: {t["surface"]} !important;
+        color: {t["text"]} !important;
     }}
 
     [data-testid="stHeader"] {{
@@ -75,6 +111,12 @@ def apply_theme() -> None:
     [data-testid="stSidebar"] {{
         background-color: {t["bg"]};
         border-right: 1px solid {t["border"]};
+    }}
+
+    [data-testid="stDialog"] [role="dialog"] {{
+        background-color: {t["surface"]} !important;
+        color: {t["text"]} !important;
+        border: 1px solid {t["border"]} !important;
     }}
 
     h1, h2, h3, h4 {{
@@ -114,14 +156,14 @@ def apply_theme() -> None:
         font-size: 0.82rem !important;
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        color: {t["muted"]};
+        color: {t["muted"]} !important;
     }}
 
     [data-testid="stMetricValue"] {{
         font-family: 'Inter Tight', sans-serif;
         font-weight: 300;
         font-size: 1.9rem;
-        color: {t["text"]};
+        color: {t["text"]} !important;
     }}
 
     [data-testid="stForm"] {{
@@ -148,7 +190,7 @@ def apply_theme() -> None:
     [data-testid="stBaseButton-primary"],
     [data-testid="stBaseButton-primaryFormSubmit"] {{
         background-color: {t["accent"]} !important;
-        color: {t["bg"]} !important;
+        color: {t["on_accent"]} !important;
         border: 1px solid {t["accent"]} !important;
     }}
 
@@ -156,16 +198,16 @@ def apply_theme() -> None:
     [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"] *,
     [data-testid="stBaseButton-primary"] *,
     [data-testid="stBaseButton-primaryFormSubmit"] * {{
-        color: {t["bg"]} !important;
+        color: {t["on_accent"]} !important;
     }}
 
     .stButton > button[kind="primary"]:hover,
     [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"]:hover,
     [data-testid="stBaseButton-primary"]:hover,
     [data-testid="stBaseButton-primaryFormSubmit"]:hover {{
-        background-color: {t["text"]} !important;
-        border-color: {t["text"]} !important;
-        color: {t["bg"]} !important;
+        background-color: {t["hover_accent"]} !important;
+        border-color: {t["hover_accent"]} !important;
+        color: {t["on_accent"]} !important;
     }}
 
     .stButton > button[kind="secondary"],
@@ -230,6 +272,12 @@ def apply_theme() -> None:
         border-radius: 10px !important;
     }}
 
+    [data-baseweb="popover"], ul[role="listbox"] {{
+        background-color: {t["surface"]} !important;
+        color: {t["text"]} !important;
+        border-color: {t["border"]} !important;
+    }}
+
     [data-baseweb="input"] > div:focus-within,
     [data-baseweb="select"] > div:focus-within {{
         border-color: {t["accent"]} !important;
@@ -282,6 +330,17 @@ def apply_theme() -> None:
     st.markdown(css, unsafe_allow_html=True)
 
 
+def theme_toggle_button(key: str, use_container_width: bool = False) -> None:
+    """Render a pill toggle switching between dark and light editorial themes."""
+    label = "Light theme" if get_theme() == "dark" else "Dark theme"
+    st.button(
+        label,
+        key=key,
+        on_click=toggle_theme,
+        use_container_width=use_container_width,
+    )
+
+
 def hide_sidebar(max_width: int = 760) -> None:
     """Hide the sidebar and center logged-out content cleanly."""
     st.markdown(
@@ -320,6 +379,7 @@ def page_header(eyebrow_text: str, title: str, subtitle: str | None = None) -> N
 
 def sidebar_shell(logout_key: str) -> bool:
     """Render the Presently sidebar wordmark and logout button; return True on logout."""
+    t = get_tokens()
     with st.sidebar:
         st.markdown(
             f"""
@@ -328,9 +388,9 @@ def sidebar_shell(logout_key: str) -> bool:
                 font-weight: 300;
                 font-size: 1.5rem;
                 letter-spacing: -0.02em;
-                color: {TOKENS["text"]};
+                color: {t["text"]};
                 margin-bottom: 1.5rem;
-            ">Presently <span style="font-size: 0.75rem; color: {TOKENS["muted"]};
+            ">Presently <span style="font-size: 0.75rem; color: {t["muted"]};
                 vertical-align: super;">(c)</span></div>
             """,
             unsafe_allow_html=True,

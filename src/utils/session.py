@@ -5,6 +5,7 @@ _SESSION_DEFAULTS = {
     "user": None,
     "pending_join_code": None,
     "pending_checkin": None,
+    "theme": "dark",
 }
 
 
@@ -13,6 +14,17 @@ def init_session() -> None:
     for key, default in _SESSION_DEFAULTS.items():
         if key not in st.session_state:
             st.session_state[key] = default
+
+
+def get_theme() -> str:
+    """Return the active UI theme ('dark' or 'light')."""
+    val = st.session_state.get("theme", "dark")
+    return "light" if val == "light" else "dark"
+
+
+def toggle_theme() -> None:
+    """Flip between 'dark' and 'light' UI themes in session state."""
+    st.session_state["theme"] = "light" if get_theme() == "dark" else "dark"
 
 
 def login(role: str, user: dict | None = None) -> None:
