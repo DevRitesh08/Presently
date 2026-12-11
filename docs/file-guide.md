@@ -14,6 +14,7 @@ Inventory of every tracked file in Presently, grouped by directory.
 - `README.md`: Project overview, setup instructions, migration steps, evaluation workflow, and limitations.
 - `app.py`: Streamlit entry point that configures the page, applies CSS tokens, handles `?join-code=` and `?checkin=` links, and routes by role.
 - `compose.yml`: Docker Compose service definition exposing port `8501`, loading `.env`, persisting the InsightFace cache volume, and defining a healthcheck.
+- `packages.txt`: Debian system libraries (`libgl1`, `libglib2.0-0`, `libgomp1`) required by OpenCV and InsightFace on Streamlit Community Cloud.
 - `requirements-base.txt`: Shared core runtime dependencies excluding InsightFace and ONNX Runtime.
 - `requirements-dev.txt`: Development and CI dependencies (`requirements-base.txt` plus `pytest`, `ruff`, and `matplotlib`).
 - `requirements-extra.txt`: Optional `dlib` (`face-recognition` and `dlib-bin`) dependencies for offline encoder evaluation comparisons.
