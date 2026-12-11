@@ -74,6 +74,13 @@ def test_face_quality_gates():
     good = DetectedFace((10, 10, 150, 150), 0.95, v)
     assert face_quality.check_photo(sharp_img, [good]) == good
 
+    # Canonical 160x160 resize keeps mobile selfies crisp even if large smooth crops are used.
+    soft_portrait = np.full((320, 320, 3), 160, dtype=np.uint8)
+    soft_portrait[100:125, 110:145] = 45
+    soft_portrait[100:125, 175:210] = 45
+    soft_portrait[185:200, 125:195] = 75
+    assert face_quality.sharpness(soft_portrait, (40, 40, 280, 280)) >= face_quality.MIN_SHARPNESS
+
 
 def test_consent_and_enrollment_flow(monkeypatch, fake_db):
     s1 = auth_service.register_student("CS01", "Asha", "pass12345", "pass12345", rounds=4)
