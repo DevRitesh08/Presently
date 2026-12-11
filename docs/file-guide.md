@@ -20,6 +20,10 @@ Inventory of every tracked file in Presently, grouped by directory.
 - `requirements.txt`: Full application dependencies (`requirements-base.txt` plus `insightface` and `onnxruntime`).
 - `ruff.toml`: Linter configuration (`line-length = 100`, rules `E`, `F`, `I`).
 
+## `.devcontainer/`
+
+- `.devcontainer/devcontainer.json`: GitHub Codespaces and VS Code devcontainer configuration added on origin.
+
 ## `.github/workflows/`
 
 - `.github/workflows/ci.yml`: GitHub Actions workflow running `ruff check .`, `pytest -q`, `AppTest` smoke check, and tracked-file hygiene validation.
